@@ -35,6 +35,7 @@
     }
   ],
   "rewrites": [
+    { "source": "/api/(.*)", "destination": "/api/index.js" },
     { "source": "/privacy", "destination": "/privacy.html" }
   ]
 }
