@@ -1,7 +1,7 @@
-// Synapse OS — Auto-Updating Service Worker v3.4.0
+// Synapse OS — Auto-Updating Service Worker v4.5.0
 // Ensures PWA auto-updates seamlessly when online & works 100% offline in Airplane Mode
 
-const CACHE_NAME = 'synapse-os-v3.4.0';
+const CACHE_NAME = 'synapse-os-v4.6.0';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -52,12 +52,45 @@ self.addEventListener('activate', (event) => {
 // Fetch handler: Network-First for HTML/JS/CSS to ensure auto-updates, Cache-Fallback for 100% offline
 self.addEventListener('fetch', (event) => {
   const req = event.request;
+  if (req.method !== 'GET') return;
   const url = new URL(req.url);
+  if (!url.protocol.startsWith('http')) return;
+
+  // 0a. NCERT PDF files: Cache-first for instant offline reading
+  if (url.pathname.startsWith('/api/ncert/pdf')) {
+    event.respondWith(
+      caches.open('synapse-ncert-offline').then((cache) =>
+        cache.match(req).then((cached) => {
+          const networkFetch = fetch(req).then((netRes) => {
+            if (netRes && netRes.status === 200) cache.put(req, netRes.clone());
+            return netRes;
+          }).catch(() => cached);
+          return cached || networkFetch;
+        })
+      )
+    );
+    return;
+  }
+
+  // 0b. NCERT Catalog & Solutions metadata: Network-first with offline cache fallback
+  if (url.pathname.startsWith('/api/ncert/')) {
+    event.respondWith(
+      caches.open('synapse-ncert-offline').then((cache) =>
+        fetch(req)
+          .then((netRes) => {
+            if (netRes && netRes.status === 200) cache.put(req, netRes.clone());
+            return netRes;
+          })
+          .catch(() => cache.match(req))
+      )
+    );
+    return;
+  }
 
   // 1. API Calls: Network only, with clean offline JSON error fallback
   if (url.pathname.startsWith('/api/')) {
     event.respondWith(
-      fetch(req).catch(() => {
+      fetch(req, { cache: 'no-store' }).catch(() => {
         return new Response(JSON.stringify({ error: 'Offline — local mode active' }), {
           status: 503,
           headers: { 'Content-Type': 'application/json' }
@@ -67,11 +100,10 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 2. Navigation / HTML requests: Network-First with Cache Fallback
-  // This guarantees that whenever user is online, they get the latest app version instantly!
+  // 2. Navigation / HTML requests: Network-First (bypassing HTTP disk cache) with Offline Cache Fallback
   if (req.mode === 'navigate' || req.destination === 'document' || url.pathname === '/' || url.pathname.endsWith('.html')) {
     event.respondWith(
-      fetch(req)
+      fetch(req, { cache: 'no-cache' })
         .then((networkRes) => {
           if (networkRes && networkRes.status === 200) {
             const clone = networkRes.clone();
@@ -88,11 +120,10 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 3. Scripts and Stylesheets: Network-First with Cache Fallback
-  // If online, fetches updated code; if offline (Airplane mode), loads from cache immediately
+  // 3. Scripts and Stylesheets: Network-First (bypassing HTTP disk cache) with Offline Cache Fallback
   if (url.pathname.endsWith('.js') || url.pathname.endsWith('.css')) {
     event.respondWith(
-      fetch(req)
+      fetch(req, { cache: 'no-cache' })
         .then((networkRes) => {
           if (networkRes && networkRes.status === 200) {
             const clone = networkRes.clone();

@@ -44,9 +44,12 @@ async function runTests() {
     const html = await res.text();
     assert(html.includes('data-theme="light"'), 'HTML does not have data-theme="light" default');
     assert(!html.includes('id="openPhoneModalBtn"'), 'openPhoneModalBtn still present in HTML');
-    assert(html.includes('id="openVoiceLiveBtn"'), 'openVoiceLiveBtn missing from HTML');
-    assert(html.includes('id="voiceLiveModal"'), 'voiceLiveModal missing from HTML');
-    assert(html.includes('live-wave-spectrum'), 'Modern soundwave spectrum missing from HTML');
+    assert(!html.includes('id="synapseBrowserModal"'), 'synapseBrowserModal still present in HTML');
+    assert(!html.includes('id="openBrowserDrawerBtn"'), 'openBrowserDrawerBtn still present in HTML');
+    assert(!html.includes('id="proModal"'), 'proModal still present in HTML');
+    assert(!html.includes('id="researchModeBtn"'), 'researchModeBtn still present in HTML');
+    assert(html.includes('id="micBtn"'), 'micBtn missing from HTML');
+    assert(html.includes('id="chatFileInput"'), 'chatFileInput missing from HTML');
   });
 
   await test('1.3 PWA Manifest completeness', async () => {

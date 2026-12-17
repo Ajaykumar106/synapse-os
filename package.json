@@ -14,10 +14,18 @@
   },
   "dependencies": {
     "cors": "^2.8.5",
-    "express": "^4.21.2"
+    "express": "^4.21.2",
+    "pdf-parse": "^2.4.5",
+    "pdfkit": "^0.21.0"
   },
   "keywords": [
-    "ai", "study", "focus", "offline", "pomodoro", "productivity", "education"
+    "ai",
+    "study",
+    "focus",
+    "offline",
+    "pomodoro",
+    "productivity",
+    "education"
   ],
   "license": "UNLICENSED",
   "private": true

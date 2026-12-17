@@ -13,6 +13,7 @@ let triggeredIds = new Set();
 let currentAlarmItem = null;
 let currentTaskFilter = 'all';
 let currentTaskCategory = 'Study';
+let activeTaskCategoryFilter = 'ALL';
 let isGenerating = false;
 
 // Routine & Discipline State
@@ -36,7 +37,6 @@ let currentFocusCategory = '📚 Physics';
 // Calculator State
 let calcExpr = '';
 let calcCurrent = '0';
-let calcTape = JSON.parse(localStorage.getItem('nova_calc_tape') || '[]');
 let isNewNumber = true;
 
 // DOM Elements
@@ -173,7 +173,6 @@ const mTabs = document.querySelectorAll('.mobile-nav-bar .m-tab');
 const viewPanels = document.querySelectorAll('.view-panel');
 
 const tasksCountBadge = document.getElementById('tasksCountBadge');
-const remindersCountBadge = document.getElementById('remindersCountBadge');
 
 // Tasks DOM
 const addTaskForm = document.getElementById('addTaskForm');
@@ -211,20 +210,6 @@ const categoryBarsList = document.getElementById('categoryBarsList');
 const focusHistoryList = document.getElementById('focusHistoryList');
 const clearTimeLogsBtn = document.getElementById('clearTimeLogsBtn');
 
-// Calculator DOM
-const calcExpression = document.getElementById('calcExpression');
-const calcCurrentValue = document.getElementById('calcCurrentValue');
-const calcTapeList = document.getElementById('calcTapeList');
-const clearCalcTapeBtn = document.getElementById('clearCalcTapeBtn');
-
-// Reminders DOM
-const addReminderForm = document.getElementById('addReminderForm');
-const remTextInput = document.getElementById('remTextInput');
-const remTimeInput = document.getElementById('remTimeInput');
-const presetBtns = document.querySelectorAll('.btn-preset');
-const remindersList = document.getElementById('remindersList');
-const remindersCountNum = document.getElementById('remindersCountNum');
-
 // Assistant / Search DOM
 const messagesContainer = document.getElementById('messagesContainer');
 const chatHero = document.getElementById('chatHero');
@@ -255,7 +240,6 @@ const chatHeroRoutineBtn = document.getElementById('chatHeroRoutineBtn');
 const clearChatBtn = document.getElementById('clearChatBtn');
 
 // Modals & Toasts
-const alarmToast = document.getElementById('alarmToast');
 const alarmMessage = document.getElementById('alarmMessage');
 const alarmSnoozeBtn = document.getElementById('alarmSnoozeBtn');
 const alarmDismissBtn = document.getElementById('alarmDismissBtn');
@@ -267,24 +251,6 @@ const phoneUrlInput = document.getElementById('phoneUrlInput');
 const copyPhoneUrlBtn = document.getElementById('copyPhoneUrlBtn');
 const deviceIndicator = document.getElementById('deviceIndicator');
 const quickGoogleBtn = document.getElementById('quickGoogleBtn');
-
-// Zenith Pro Lifetime DOM
-const proModal = document.getElementById('proModal');
-const openProModalBtn = document.getElementById('openProModalBtn');
-const sidebarProBtn = document.getElementById('sidebarProBtn');
-const closeProModal = document.getElementById('closeProModal');
-const activateProBtn = document.getElementById('activateProBtn');
-
-// Custom Workflow DOM
-const workflowModal = document.getElementById('workflowModal');
-const closeWorkflowModal = document.getElementById('closeWorkflowModal');
-const cancelWorkflowModalBtn = document.getElementById('cancelWorkflowModalBtn');
-const createWorkflowForm = document.getElementById('createWorkflowForm');
-const newWfNameInput = document.getElementById('newWfNameInput');
-const newWfTemplateSelect = document.getElementById('newWfTemplateSelect');
-const newWorkflowBtn = document.getElementById('newWorkflowBtn');
-const exportWorkflowBtn = document.getElementById('exportWorkflowBtn');
-const workflowPillsRow = document.getElementById('workflowPillsRow');
 
 // Ambient Audio DOM
 const ambientAudioToggleBtn = document.getElementById('ambientAudioToggleBtn');
@@ -363,14 +329,11 @@ updateClock();
 // 3. NAVIGATION (TABS) & MOBILE DRAWER
 // ========================================================
 const tabTitles = {
-  'tab-chat': '🧠 Synapse AI',
-  'tab-routine': '🎯 Routine & Flows',
-  'tab-focus': '⏱️ Study Timer',
-  'tab-vault': '📚 Study Vault',
-  'tab-tasks': '✅ Tasks',
-  'tab-notes': '📝 Notes',
-  'tab-calc': '🔢 Calculator',
-  'tab-reminders': '⏰ Reminders'
+  'tab-chat': 'Synapse',
+  'tab-focus': 'Focus Timer',
+  'tab-vault': 'NCERT Books & Studio',
+  'tab-tasks': 'Tasks',
+  'tab-notes': 'Notes'
 };
 
 function toggleSidebar(forceState) {
@@ -397,24 +360,17 @@ function switchTab(tabId) {
 
   document.querySelectorAll(`[data-tab="${tabId}"]`).forEach(el => el.classList.add('active'));
   if (pageTitle) {
-    if (tabId === 'tab-chat') {
-      pageTitle.style.display = 'none';
-    } else {
-      pageTitle.style.display = 'inline-flex';
-      pageTitle.textContent = tabTitles[tabId] || 'Synapse OS';
-    }
+    pageTitle.style.display = 'inline-flex';
+    pageTitle.textContent = tabTitles[tabId] || 'Synapse';
   }
 
   toggleSidebar(false);
 
   // Refresh data on tab enter
-  if (tabId === 'tab-routine') { fetchRoutines(); fetchDisciplineStats(); }
   if (tabId === 'tab-tasks') fetchTasks();
   if (tabId === 'tab-notes') fetchNotes();
   if (tabId === 'tab-focus') fetchTimeAnalytics();
-  if (tabId === 'tab-calc') renderCalcTape();
   if (tabId === 'tab-vault') renderVaultCards();
-  if (tabId === 'tab-reminders') fetchReminders();
 }
 
 navItems.forEach(item => {
@@ -579,6 +535,7 @@ function renderDisciplineStats() {
     routineFocusTime.textContent = `${hours}h ${mins.toString().padStart(2, '0')}m`;
   }
   updateDailyMissionHud();
+  if (typeof updateDailyHeroSnapshot === 'function') updateDailyHeroSnapshot();
 }
 
 function renderRoutines() {
@@ -666,10 +623,13 @@ function handleDefeatUrge() {
   saveDisciplineStats();
   updateDailyMissionHud();
   playAlertChime();
+  if (typeof awardStudyReward === 'function') {
+    awardStudyReward({ xp: 20, bonusCredits: 10, reason: 'Urge Resisted' });
+  }
   const randomQuote = disciplineQuotes[Math.floor(Math.random() * disciplineQuotes.length)];
   if (disciplineQuoteBanner) disciplineQuoteBanner.textContent = `"${randomQuote}"`;
   if (strictQuoteText) strictQuoteText.textContent = `"${randomQuote}"`;
-  showToast('🔥 Victory Logged! +1 Distraction Resisted. Discipline streak intact!', 'success', '🛡️');
+  showToast('Victory Logged! +20 XP & +10 Bonus AI Credits earned.', 'success', '🛡️');
 }
 
 defeatUrgeBtn?.addEventListener('click', handleDefeatUrge);
@@ -731,8 +691,28 @@ taskCategoryPills.forEach(pill => {
   pill.addEventListener('click', () => {
     taskCategoryPills.forEach(p => p.classList.remove('active'));
     pill.classList.add('active');
-    currentTaskCategory = pill.dataset.cat;
+    const chosen = pill.dataset.cat || 'ALL';
+    activeTaskCategoryFilter = chosen;
+    if (chosen !== 'ALL') {
+      currentTaskCategory = chosen;
+      if (taskTextInput) taskTextInput.placeholder = `Add a ${chosen} task (Press Enter)...`;
+    } else {
+      currentTaskCategory = 'Study';
+      if (taskTextInput) taskTextInput.placeholder = 'Add a Study task (Type and press Enter)...';
+    }
+    renderTasks();
   });
+});
+
+document.getElementById('clearDoneTasksBtn')?.addEventListener('click', async () => {
+  const completedIds = (tasks || []).filter(t => t.completed).map(t => t.id);
+  if (!completedIds.length) {
+    showToast('No completed tasks to clear.', 'info');
+    return;
+  }
+  await Promise.all(completedIds.map(id => fetch(`/api/tasks/${id}`, { method: 'DELETE' }).catch(() => {})));
+  await fetchTasks();
+  showToast(`Cleared ${completedIds.length} completed task(s).`, 'success');
 });
 
 async function fetchTasks() {
@@ -763,13 +743,16 @@ filterBtns.forEach(f => {
 function renderTasks() {
   const pending = tasks.filter(t => !t.completed);
   const completed = tasks.filter(t => t.completed);
+  if (typeof updateDailyHeroSnapshot === 'function') updateDailyHeroSnapshot();
 
   // Badge count on sidebar
-  if (pending.length > 0) {
-    tasksCountBadge.textContent = pending.length;
-    tasksCountBadge.classList.remove('hidden');
-  } else {
-    tasksCountBadge.classList.add('hidden');
+  if (tasksCountBadge) {
+    if (pending.length > 0) {
+      tasksCountBadge.textContent = pending.length;
+      tasksCountBadge.classList.remove('hidden');
+    } else {
+      tasksCountBadge.classList.add('hidden');
+    }
   }
 
   // Header count overview
@@ -778,11 +761,14 @@ function renderTasks() {
   }
 
   let list = tasks;
-  if (currentTaskFilter === 'pending') list = pending;
-  if (currentTaskFilter === 'done') list = completed;
+  if (activeTaskCategoryFilter && activeTaskCategoryFilter !== 'ALL') {
+    list = list.filter(t => (t.category || 'Study').toLowerCase() === activeTaskCategoryFilter.toLowerCase());
+  }
+  if (currentTaskFilter === 'pending') list = list.filter(t => !t.completed);
+  if (currentTaskFilter === 'done') list = list.filter(t => t.completed);
 
   if (list.length === 0) {
-    tasksList.innerHTML = `<div class="empty-state">No tasks in this view. Write a task above!</div>`;
+    tasksList.innerHTML = `<div class="empty-state">No ${activeTaskCategoryFilter !== 'ALL' ? escapeHtml(activeTaskCategoryFilter) + ' ' : ''}tasks here yet. Add one above!</div>`;
     return;
   }
 
@@ -803,11 +789,18 @@ function renderTasks() {
     tasksList.appendChild(row);
   });
   updateDailyMissionHud();
+  if (typeof updateDailyHeroSnapshot === 'function') updateDailyHeroSnapshot();
 }
 
 window.toggleTask = async (id) => {
+  const existing = tasks.find(t => t.id === id);
+  const wasIncomplete = existing && !existing.completed;
   await fetch(`/api/tasks/${id}/toggle`, { method: 'POST' });
-  fetchTasks();
+  await fetchTasks();
+  if (wasIncomplete && typeof awardStudyReward === 'function') {
+    awardStudyReward({ xp: 15, bonusCredits: 5, reason: 'Task Completed' });
+    showToast('Task complete! +15 XP & +5 Bonus AI Credits', 'success', '✅', 2400);
+  }
 };
 
 window.deleteTask = async (id) => {
@@ -848,48 +841,194 @@ async function fetchNotes() {
   renderNotes();
 }
 
+let activeNoteTagFilter = 'all';
+let activeNoteTypeFilter = 'all';
+const noteTagSelect = document.getElementById('noteTagSelect');
+const noteTypeSelect = document.getElementById('noteTypeSelect');
+const notesTagFilterRow = document.getElementById('notesTagFilterRow');
+const notesTypeFilterRow = document.getElementById('notesTypeFilterRow');
+
+function detectSubjectFromText(txt = '') {
+  const s = String(txt || '').toLowerCase();
+  if (/\b(?:photosynth|chloroplast|stoma|cell|respirat|heart|plant|biology|living|taxonomy|heredity|dna)\b/i.test(s)) return 'Biology';
+  if (/\b(?:acid|base|salt|atom|carbon|reaction|chemistry|mole|periodic|valency)\b/i.test(s)) return 'Chemistry';
+  if (/\b(?:math|trig|quadrat|algebra|euclid|polynomial|triangle|circle|calculus|matrix|matrices|integral)\b/i.test(s)) return 'Maths';
+  if (/\b(?:ohm|gravitat|force|motion|optics|lens|circuit|volt|current|physics|magnetic)\b/i.test(s)) return 'Physics';
+  if (/\b(?:poem|letter to god|grammar|essay|english|prose|literature)\b/i.test(s)) return 'English';
+  if (/\b(?:history|civics|democracy|geography|economics|social|justice|resources)\b/i.test(s)) return 'Social';
+  if (/[\u0900-\u097F]/.test(s)) return 'Hindi';
+  return 'General';
+}
+
+function getNoteMetaMap() {
+  try { return JSON.parse(localStorage.getItem('synapse_notes_meta') || '{}'); } catch { return {}; }
+}
+function saveNoteMetaMap(map) {
+  localStorage.setItem('synapse_notes_meta', JSON.stringify(map));
+}
+
+notesTagFilterRow?.addEventListener('click', (e) => {
+  const chip = e.target.closest('.notes-tag-chip');
+  if (!chip) return;
+  notesTagFilterRow.querySelectorAll('.notes-tag-chip').forEach(c => c.classList.remove('active'));
+  chip.classList.add('active');
+  activeNoteTagFilter = chip.dataset.ntag || 'all';
+  renderNotes(searchNotesInput?.value || '');
+});
+
+notesTypeFilterRow?.addEventListener('click', (e) => {
+  const chip = e.target.closest('.notes-tag-chip');
+  if (!chip) return;
+  notesTypeFilterRow.querySelectorAll('.notes-tag-chip').forEach(c => c.classList.remove('active'));
+  chip.classList.add('active');
+  activeNoteTypeFilter = chip.dataset.ntype || 'all';
+  renderNotes(searchNotesInput?.value || '');
+});
+
+window.togglePinNote = (id) => {
+  const meta = getNoteMetaMap();
+  meta[id] = { ...(meta[id] || {}), pinned: !(meta[id]?.pinned) };
+  saveNoteMetaMap(meta);
+  renderNotes(searchNotesInput?.value || '');
+};
+
+async function saveStructuredNote({ title, content, tag, noteType, book = '', chapter = '', className = '' }) {
+  const resolvedTag = tag || detectSubjectFromText(`${title} ${book} ${content}`);
+  const resolvedType = noteType || (/\b(?:q\d|question|answer|marks|pyq)\b/i.test(content) ? 'Solved Q&A' : (/formula|equation/i.test(content) ? 'Formulas' : 'Quick Remember'));
+  const payload = {
+    title: String(title || 'Quick Note').slice(0, 72),
+    content: String(content || ''),
+    tag: resolvedTag,
+    noteType: resolvedType,
+    book,
+    chapter,
+    className
+  };
+  try {
+    const res = await fetch('/api/notes', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const created = await res.json();
+    if (created && created.id) {
+      const meta = getNoteMetaMap();
+      meta[created.id] = { tag: resolvedTag, noteType: resolvedType, book, chapter, className };
+      saveNoteMetaMap(meta);
+    }
+  } catch (err) {}
+  await fetchNotes();
+}
+
 function renderNotes(filterQuery = '') {
   const count = notes.length;
   if (notesCountNum) notesCountNum.textContent = count;
 
-  let list = notes;
-  if (filterQuery && filterQuery.trim()) {
-    const q = filterQuery.toLowerCase().trim();
-    list = notes.filter(n => (n.title && n.title.toLowerCase().includes(q)) || (n.content && n.content.toLowerCase().includes(q)));
+  const meta = getNoteMetaMap();
+  let list = notes.map(n => ({
+    ...n,
+    tag: n.tag || meta[n.id]?.tag || detectSubjectFromText(`${n.title} ${n.content}`),
+    noteType: n.noteType || meta[n.id]?.noteType || 'Quick Remember',
+    book: n.book || meta[n.id]?.book || '',
+    chapter: n.chapter || meta[n.id]?.chapter || '',
+    className: n.className || meta[n.id]?.className || '',
+    pinned: Boolean(n.pinned || meta[n.id]?.pinned)
+  }));
+
+  if (activeNoteTagFilter === 'pinned') {
+    list = list.filter(n => n.pinned);
+  } else if (activeNoteTagFilter !== 'all') {
+    list = list.filter(n => (n.tag || 'General').toLowerCase() === activeNoteTagFilter.toLowerCase());
   }
 
+  if (activeNoteTypeFilter !== 'all') {
+    list = list.filter(n => (n.noteType || 'Quick Remember').toLowerCase() === activeNoteTypeFilter.toLowerCase());
+  }
+
+  if (filterQuery && filterQuery.trim()) {
+    const q = filterQuery.toLowerCase().trim();
+    list = list.filter(n =>
+      (n.title && n.title.toLowerCase().includes(q)) ||
+      (n.content && n.content.toLowerCase().includes(q)) ||
+      (n.tag && n.tag.toLowerCase().includes(q)) ||
+      (n.book && n.book.toLowerCase().includes(q)) ||
+      (n.chapter && n.chapter.toLowerCase().includes(q))
+    );
+  }
+
+  list.sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
+
   if (list.length === 0) {
-    notesGrid.innerHTML = `<div class="empty-state" style="grid-column: 1/-1;">No notes found. Add a note above!</div>`;
+    notesGrid.innerHTML = `<div class="empty-state" style="grid-column: 1/-1;">No notes match this filter yet. Save from Books, Solutions, or Coach Chat!</div>`;
     return;
   }
 
   notesGrid.innerHTML = '';
   list.forEach(n => {
     const card = document.createElement('div');
-    card.className = 'note-card glass-inset';
+    card.className = `note-card glass-inset ${n.pinned ? 'note-pinned' : ''}`;
     const dateStr = new Date(n.updatedAt).toLocaleDateString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+    const bookBadge = n.book ? `<button type="button" class="note-book-pill" onclick="openNoteInStudio('${n.id}')">Book: ${escapeHtml(n.book)}${n.chapter ? ' · ' + escapeHtml(n.chapter.slice(0, 26)) : ''}</button>` : '';
     card.innerHTML = `
-      <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom: 6px;">
-        <strong class="note-title" style="font-size: 14.5px; color: var(--text-main);">${escapeHtml(n.title)}</strong>
-        <div style="display:flex; gap:4px; flex-shrink: 0;">
-          <button class="btn-subtle btn-sm" onclick="askAiAboutNote('${n.id}')" title="Ask AI Coach about this note" style="font-size: 11px; padding: 2px 7px; color: var(--primary);">🧠 Ask AI</button>
-          <button class="btn-subtle btn-sm" onclick="copyNoteText('${n.id}')" title="Copy Note" style="font-size: 12px; padding: 2px 6px;">📋</button>
-          <button class="btn-subtle btn-sm" style="color:var(--danger); font-size: 12px; padding: 2px 6px;" onclick="deleteNote('${n.id}')" title="Delete Note">✕</button>
+      <div class="note-card-top">
+        <div class="note-title-col">
+          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+            <span class="note-tag-pill">${escapeHtml(n.tag || 'General')}</span>
+            <span class="note-type-pill">${escapeHtml(n.noteType || 'Quick Remember')}</span>
+          </div>
+          <strong class="note-title">${escapeHtml(n.title)}</strong>
+        </div>
+        <div class="note-actions-bar">
+          <button type="button" class="btn-subtle btn-sm" onclick="togglePinNote('${n.id}')" title="${n.pinned ? 'Unpin note' : 'Pin note'}" style="font-size: 11px; padding: 3px 7px; ${n.pinned ? 'color:var(--primary);border-color:var(--primary);' : ''}">${n.pinned ? 'Pinned' : 'Pin'}</button>
+          <button type="button" class="btn-subtle btn-sm" onclick="openNoteInStudio('${n.id}')" title="Open in Study View" style="font-size: 11px; padding: 3px 7px; color: var(--primary); font-weight: 700;">Study</button>
+          <button type="button" class="btn-subtle btn-sm" onclick="practiceFromNote('${n.id}')" title="Practice Quick Questions" style="font-size: 11px; padding: 3px 7px;">Practice Q&amp;A</button>
+          <button type="button" class="btn-subtle btn-sm" onclick="askAiAboutNote('${n.id}')" title="Explain Simply in Coach" style="font-size: 11px; padding: 3px 7px;">Ask AI</button>
+          <button type="button" class="btn-subtle btn-sm" onclick="copyNoteText('${n.id}')" title="Copy Note" style="font-size: 11px; padding: 3px 7px;">Copy</button>
+          <button type="button" class="btn-subtle btn-sm" style="color:var(--danger); font-size: 11px; padding: 3px 7px;" onclick="deleteNote('${n.id}')" title="Delete Note">✕</button>
         </div>
       </div>
-      <div class="note-snippet" style="max-height: 200px; overflow-y: auto; font-size: 12.5px; line-height: 1.55; color: var(--text-secondary);">${formatMarkdown(n.content)}</div>
-      <div style="font-size:10px; color:var(--text-muted); font-family:var(--font-mono); margin-top:8px;">${dateStr}</div>
+      ${bookBadge}
+      <div class="note-snippet" style="max-height: 240px; overflow-y: auto; font-size: 12.8px; line-height: 1.65; color: var(--text-secondary);">${formatMarkdown(n.content)}</div>
+      <div class="note-footer-meta">${dateStr}</div>
     `;
     notesGrid.appendChild(card);
   });
+
+  if (typeof renderMermaidDiagrams === 'function') {
+    try { renderMermaidDiagrams(notesGrid); } catch (e) {}
+  }
 }
+
+window.openNoteInStudio = (id) => {
+  const item = notes.find(n => n.id === id);
+  if (!item || typeof openMagicBook !== 'function') return;
+  const meta = getNoteMetaMap()[id] || {};
+  const bookName = item.book || meta.book || `Saved Note · ${item.tag || 'Study'}`;
+  const chName = item.chapter || meta.chapter || item.title || 'Study Note';
+  openMagicBook(bookName, chName, [chName], '', {
+    mode: 'study',
+    className: item.className || meta.className || activeVaultClass,
+    language: /[\u0900-\u097F]/.test(item.content || '') ? 'hi' : 'en',
+    sourceContent: item.content || ''
+  });
+};
+
+window.practiceFromNote = (id) => {
+  const item = notes.find(n => n.id === id);
+  if (!item) return;
+  switchTab('tab-chat');
+  if (userInput && chatForm) {
+    userInput.value = `From my saved note "${item.title}", give me 3 quick-remember exam questions WITH complete step-by-step full-marks answers and 1 memory trick.\n\nNote:\n${(item.content || '').slice(0, 1400)}`;
+    chatForm.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+  }
+};
 
 window.askAiAboutNote = (id) => {
   const item = notes.find(n => n.id === id);
   if (!item) return;
   switchTab('tab-chat');
   if (userInput && chatForm) {
-    userInput.value = `Mujhe is study note ko deeply explain karo aur ispar exam standard summary do: "${item.title}"\n\nContent:\n${item.content}`;
+    userInput.value = `Explain this study note visually in simple words with key formulas and quick-remember points: "${item.title}"\n\nContent:\n${(item.content || '').slice(0, 1400)}`;
     chatForm.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
   }
 };
@@ -898,7 +1037,7 @@ window.copyNoteText = (id) => {
   const item = notes.find(n => n.id === id);
   if (item) {
     navigator.clipboard.writeText(`${item.title}\n\n${item.content}`);
-    showToast('Note copied to clipboard!', 'info', '📋');
+    showToast('Note copied to clipboard', 'info', '📋');
   }
 };
 
@@ -909,19 +1048,17 @@ window.deleteNote = async (id) => {
 
 addNoteForm.addEventListener('submit', async (e) => {
   e.preventDefault();
-  const title = noteTitleInput.value.trim() || 'Quick Note';
+  const title = noteTitleInput.value.trim() || 'Study Note';
   const content = noteContentInput.value.trim();
+  const tag = noteTagSelect?.value || 'General';
+  const noteType = noteTypeSelect?.value || 'Quick Remember';
   if (!content) return;
 
   noteTitleInput.value = '';
   noteContentInput.value = '';
 
-  await fetch('/api/notes', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ title, content })
-  });
-  fetchNotes();
+  await saveStructuredNote({ title, content, tag, noteType, className: activeVaultClass });
+  showToast('Note saved!', 'success', '📝');
 });
 
 searchNotesInput?.addEventListener('input', (e) => {
@@ -1017,9 +1154,71 @@ quickAdd15Btn?.addEventListener('click', () => {
   setTimerDuration(currentMins);
 });
 
+let isBreakSessionActive = false;
+const breakAlarmToast = document.getElementById('breakAlarmToast');
+const startBreakTimerBtn = document.getElementById('startBreakTimerBtn');
+const dismissBreakBtn = document.getElementById('dismissBreakBtn');
+
+function playBreakAlarmSound() {
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const now = audioCtx.currentTime;
+    // Warm double-bell acoustic pattern for clear break/study notification
+    const notes = [523.25, 659.25, 783.99, 1046.50, 783.99, 1046.50];
+    notes.forEach((freq, i) => {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, now + i * 0.16);
+      gain.gain.setValueAtTime(0.001, now + i * 0.16);
+      gain.gain.exponentialRampToValueAtTime(0.18, now + i * 0.16 + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.16 + 0.35);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now + i * 0.16);
+      osc.stop(now + i * 0.16 + 0.38);
+    });
+  } catch (e) {}
+}
+
+function triggerBreakNotification(title, sub, showBreakCta = true) {
+  playBreakAlarmSound();
+  const tagEl = document.getElementById('breakAlarmTag');
+  const titleEl = document.getElementById('breakAlarmTitle');
+  const subEl = document.getElementById('breakAlarmSub');
+  if (tagEl) tagEl.textContent = showBreakCta ? 'Break Time' : 'Break Complete';
+  if (titleEl) titleEl.textContent = title || 'Time for a 5-min brain reset!';
+  if (subEl) subEl.textContent = sub || 'Stand up, stretch & drink water.';
+  if (startBreakTimerBtn) {
+    startBreakTimerBtn.style.display = showBreakCta ? 'inline-flex' : 'none';
+  }
+  breakAlarmToast?.classList.remove('hidden');
+  sendPhoneNotification(title || 'Break Time!', sub || 'Take a quick 5-minute break.');
+}
+
+dismissBreakBtn?.addEventListener('click', () => {
+  breakAlarmToast?.classList.add('hidden');
+});
+
+startBreakTimerBtn?.addEventListener('click', () => {
+  breakAlarmToast?.classList.add('hidden');
+  clearInterval(pomodoroInterval);
+  isPomodoroRunning = false;
+  isBreakSessionActive = true;
+  pomodoroDuration = 5 * 60;
+  pomodoroRemaining = 5 * 60;
+  if (pomodoroDisplay) pomodoroDisplay.textContent = formatTimerDisplay(pomodoroRemaining);
+  if (pomodoroStatus) pomodoroStatus.textContent = 'Break Recharge (5 Mins) — step away from screen';
+  strictActiveBanner?.classList.add('hidden');
+  switchTab('tab-focus');
+  pomodoroStartBtn?.click();
+});
+
 function resetPomodoro() {
   clearInterval(pomodoroInterval);
   isPomodoroRunning = false;
+  isBreakSessionActive = false;
   pomodoroRemaining = pomodoroDuration;
   pomodoroDisplay.textContent = formatTimerDisplay(pomodoroRemaining);
   pomodoroStartBtn.textContent = '▶ Start Focus';
@@ -1029,6 +1228,11 @@ function resetPomodoro() {
 async function recordCompletedFocus(mins, catName) {
   disciplineStats.todayFocusMinutes = (disciplineStats.todayFocusMinutes || 0) + mins;
   saveDisciplineStats();
+  if (typeof awardStudyReward === 'function') {
+    const earnedCredits = mins >= 45 ? 30 : mins >= 15 ? 15 : 5;
+    const earnedXp = Math.max(25, Math.round(mins * 2));
+    awardStudyReward({ xp: earnedXp, bonusCredits: earnedCredits, reason: `${mins}m Focus Session` });
+  }
   try {
     await fetch('/api/time-analytics/log', {
       method: 'POST',
@@ -1053,7 +1257,7 @@ pomodoroStartBtn.addEventListener('click', () => {
     requestWakeLock();
     requestNotificationPermission();
     pomodoroStartBtn.textContent = '⏸ Pause';
-    if (strictModeToggle?.checked) {
+    if (strictModeToggle?.checked && !isBreakSessionActive) {
       strictActiveBanner?.classList.remove('hidden');
     }
     pomodoroInterval = setInterval(() => {
@@ -1066,17 +1270,28 @@ pomodoroStartBtn.addEventListener('click', () => {
         releaseWakeLock();
         strictActiveBanner?.classList.add('hidden');
         pomodoroStartBtn.textContent = '▶ Start Focus';
-        playAlertChime();
+
+        if (isBreakSessionActive) {
+          isBreakSessionActive = false;
+          setTimerDuration(25);
+          triggerBreakNotification(
+            'Break Over — Ready to Focus!',
+            'Mind refreshed. Start your next study block whenever ready.',
+            false
+          );
+          return;
+        }
+
         const durationMins = Math.round(pomodoroDuration / 60);
         recordCompletedFocus(durationMins, currentFocusCategory);
         checkDailyStreakGoal(durationMins);
         launchConfettiBurst();
-        sendPhoneNotification(
-          '🎉 Study Session Complete!',
-          `You locked in ${durationMins} minutes of deep focus on ${currentFocusCategory}!`
-        );
-        showToast(`🎉 Deep Study Complete! Logged ${durationMins}m to ${currentFocusCategory}. Verified focus XP gained!`, 'success', '🏆', 5000);
         updateDailyMissionHud();
+        triggerBreakNotification(
+          `${durationMins}m Focus Complete`,
+          `Logged ${durationMins}m of ${currentFocusCategory}. Take 5 mins to stretch & hydrate.`,
+          true
+        );
       }
     }, 1000);
   } else {
@@ -1121,22 +1336,45 @@ const categoryColors = {
 
 async function fetchTimeAnalytics() {
   try {
-    const res = await fetch('/api/time-analytics');
+    const [res, progRes] = await Promise.all([
+      fetch('/api/time-analytics'),
+      fetch('/api/progress').catch(() => null)
+    ]);
     timeAnalytics = await res.json();
-    renderTimeAnalytics();
+    const progData = progRes && progRes.ok ? await progRes.json() : null;
+    renderTimeAnalytics(progData);
   } catch (e) {
     console.error('Error loading time analytics:', e);
   }
 }
 
-function renderTimeAnalytics() {
+async function recordStudyProgress({ bookTitle = '', chapterTitle = '', answerChecked = false } = {}) {
+  try {
+    const res = await fetch('/api/progress', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ bookTitle, chapterTitle, answerChecked })
+    });
+    if (res.ok) {
+      const prog = await res.json();
+      const chReadEl = document.getElementById('totalChaptersRead');
+      if (chReadEl) chReadEl.textContent = String((prog.chaptersRead || []).length);
+    }
+  } catch {}
+}
+
+function renderTimeAnalytics(progData = null) {
   const { sessions, totalMinutes, totalSessions, categoryTotals, topCategory } = timeAnalytics;
 
   const hours = Math.floor(totalMinutes / 60);
   const mins = totalMinutes % 60;
-  totalFocusHours.textContent = `${hours}h ${mins.toString().padStart(2, '0')}m`;
-  totalSessionsCount.textContent = totalSessions || '0';
-  topFocusCategory.textContent = topCategory || 'None yet';
+  if (totalFocusHours) totalFocusHours.textContent = `${hours}h ${mins.toString().padStart(2, '0')}m`;
+  if (totalSessionsCount) totalSessionsCount.textContent = totalSessions || '0';
+  if (topFocusCategory) topFocusCategory.textContent = topCategory || 'None yet';
+  const chReadEl = document.getElementById('totalChaptersRead');
+  if (chReadEl && progData) {
+    chReadEl.textContent = String((progData.chaptersRead || []).length);
+  }
 
   if (!categoryTotals || Object.keys(categoryTotals).length === 0) {
     categoryBarsList.innerHTML = `<div class="empty-state">Complete a session or tap "+ Log Time" to view breakdown!</div>`;
@@ -1180,6 +1418,7 @@ function renderTimeAnalytics() {
       focusHistoryList.appendChild(item);
     });
   }
+  if (typeof renderRewardsAndAwards === 'function') renderRewardsAndAwards();
 }
 
 clearTimeLogsBtn?.addEventListener('click', async () => {
@@ -1192,351 +1431,6 @@ clearTimeLogsBtn?.addEventListener('click', async () => {
 });
 
 // ========================================================
-// 8. KEYPAD CALCULATOR
-// ========================================================
-function updateCalcScreen() {
-  calcExpression.textContent = calcExpr || '0';
-  calcCurrentValue.textContent = calcCurrent || '0';
-}
-
-function handleDigit(d) {
-  if (isNewNumber) {
-    calcCurrent = d === '.' ? '0.' : d;
-    isNewNumber = false;
-  } else {
-    if (d === '.' && calcCurrent.includes('.')) return;
-    calcCurrent = calcCurrent === '0' && d !== '.' ? d : calcCurrent + d;
-  }
-  updateCalcScreen();
-}
-
-function handleOperator(op) {
-  const displayOp = op === '*' ? '×' : op === '/' ? '÷' : op;
-  if (!isNewNumber) {
-    calcExpr += (calcExpr ? ' ' : '') + calcCurrent + ' ' + displayOp;
-    calcCurrent = '0';
-    isNewNumber = true;
-  } else if (calcExpr) {
-    calcExpr = calcExpr.replace(/[+−×÷*/]\s*$/, displayOp);
-  }
-  updateCalcScreen();
-}
-
-function evaluateCalcExpression() {
-  let full = calcExpr;
-  if (!isNewNumber || !full) {
-    full += (full ? ' ' : '') + calcCurrent;
-  }
-
-  let mathStr = full
-    .replace(/×/g, '*')
-    .replace(/÷/g, '/')
-    .replace(/−/g, '-');
-
-  try {
-    if (!/^[0-9+\-*/.() %^]+$/.test(mathStr)) {
-      throw new Error('Invalid format');
-    }
-    mathStr = mathStr.replace(/(\d+(?:\.\d+)?)%/g, '($1/100)');
-
-    const result = Function(`'use strict'; return (${mathStr})`)();
-    const formattedResult = Number.isInteger(result) ? result.toString() : parseFloat(result.toFixed(6)).toString();
-
-    const tapeItem = {
-      id: Date.now().toString(),
-      expression: full,
-      result: formattedResult,
-      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-    };
-    calcTape.unshift(tapeItem);
-    if (calcTape.length > 30) calcTape.pop();
-    localStorage.setItem('nova_calc_tape', JSON.stringify(calcTape));
-    renderCalcTape();
-
-    calcCurrent = formattedResult;
-    calcExpr = '';
-    isNewNumber = true;
-    updateCalcScreen();
-  } catch (err) {
-    calcCurrent = 'Error';
-    isNewNumber = true;
-    updateCalcScreen();
-  }
-}
-
-function renderCalcTape() {
-  if (!calcTapeList) return;
-  if (calcTape.length === 0) {
-    calcTapeList.innerHTML = `<div class="empty-state">No calculations yet. Use the keypad or physical keyboard!</div>`;
-    return;
-  }
-  calcTapeList.innerHTML = '';
-  calcTape.forEach(item => {
-    const el = document.createElement('div');
-    el.className = 'tape-item glass-inset';
-    el.innerHTML = `
-      <div class="tape-expr">${item.expression} =</div>
-      <div class="tape-res">${item.result}</div>
-    `;
-    el.addEventListener('click', () => {
-      calcCurrent = item.result;
-      isNewNumber = false;
-      updateCalcScreen();
-    });
-    calcTapeList.appendChild(el);
-  });
-}
-
-clearCalcTapeBtn?.addEventListener('click', () => {
-  calcTape = [];
-  localStorage.removeItem('nova_calc_tape');
-  renderCalcTape();
-});
-
-document.querySelectorAll('.calc-btn').forEach(btn => {
-  btn.addEventListener('click', () => {
-    const digit = btn.dataset.digit;
-    const op = btn.dataset.op;
-    const action = btn.dataset.action;
-
-    if (digit !== undefined) handleDigit(digit);
-    else if (op !== undefined) handleOperator(op);
-    else if (action === 'all-clear') {
-      calcExpr = '';
-      calcCurrent = '0';
-      isNewNumber = true;
-      updateCalcScreen();
-    } else if (action === 'backspace') {
-      if (calcCurrent.length > 1 && calcCurrent !== 'Error') {
-        calcCurrent = calcCurrent.slice(0, -1);
-      } else {
-        calcCurrent = '0';
-        isNewNumber = true;
-      }
-      updateCalcScreen();
-    } else if (action === 'percent') {
-      const val = parseFloat(calcCurrent);
-      calcCurrent = (val / 100).toString();
-      updateCalcScreen();
-    } else if (action === 'negate') {
-      if (calcCurrent !== '0' && calcCurrent !== 'Error') {
-        calcCurrent = calcCurrent.startsWith('-') ? calcCurrent.slice(1) : '-' + calcCurrent;
-        updateCalcScreen();
-      }
-    } else if (action === 'equals') {
-      evaluateCalcExpression();
-    }
-  });
-});
-
-document.querySelectorAll('.btn-calc-fn').forEach(btn => {
-  btn.addEventListener('click', () => {
-    const fn = btn.dataset.fn;
-    if (fn === 'square') {
-      const v = parseFloat(calcCurrent);
-      calcCurrent = (v * v).toString();
-      isNewNumber = true;
-      updateCalcScreen();
-    } else if (fn === 'sqrt') {
-      const v = parseFloat(calcCurrent);
-      calcCurrent = v < 0 ? 'Error' : Math.sqrt(v).toString();
-      isNewNumber = true;
-      updateCalcScreen();
-    } else if (fn === 'paren-open') {
-      calcExpr += (calcExpr ? ' ' : '') + '(';
-      updateCalcScreen();
-    } else if (fn === 'paren-close') {
-      calcExpr += (calcExpr ? ' ' : '') + calcCurrent + ')';
-      calcCurrent = '0';
-      isNewNumber = true;
-      updateCalcScreen();
-    } else if (fn === 'copy') {
-      navigator.clipboard.writeText(calcCurrent).then(() => {
-        btn.textContent = 'Copied!';
-        setTimeout(() => { btn.textContent = '📋 Copy'; }, 1500);
-      });
-    }
-  });
-});
-
-window.addEventListener('keydown', (e) => {
-  const activeTag = document.activeElement ? document.activeElement.tagName.toLowerCase() : '';
-  if (activeTag === 'input' || activeTag === 'textarea') return;
-
-  if (document.getElementById('tab-calc').classList.contains('active')) {
-    if (e.key >= '0' && e.key <= '9') handleDigit(e.key);
-    else if (e.key === '.') handleDigit('.');
-    else if (e.key === '+') handleOperator('+');
-    else if (e.key === '-') handleOperator('-');
-    else if (e.key === '*') handleOperator('*');
-    else if (e.key === '/') { e.preventDefault(); handleOperator('/'); }
-    else if (e.key === 'Enter' || e.key === '=') { e.preventDefault(); evaluateCalcExpression(); }
-    else if (e.key === 'Backspace') {
-      if (calcCurrent.length > 1) calcCurrent = calcCurrent.slice(0, -1);
-      else { calcCurrent = '0'; isNewNumber = true; }
-      updateCalcScreen();
-    } else if (e.key === 'Escape') {
-      calcExpr = '';
-      calcCurrent = '0';
-      isNewNumber = true;
-      updateCalcScreen();
-    }
-  }
-});
-
-// ========================================================
-// 9. REMINDERS & ALARMS
-// ========================================================
-function setDefaultReminderTime(minutes = 15) {
-  const d = new Date(Date.now() + minutes * 60 * 1000);
-  d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
-  remTimeInput.value = d.toISOString().slice(0, 16);
-}
-setDefaultReminderTime(15);
-
-presetBtns.forEach(btn => {
-  btn.addEventListener('click', () => {
-    const mins = parseInt(btn.dataset.mins, 10);
-    setDefaultReminderTime(mins);
-  });
-});
-
-async function fetchReminders() {
-  try {
-    const res = await fetch('/api/reminders');
-    reminders = await res.json();
-    renderReminders();
-  } catch (e) {
-    console.error(e);
-  }
-}
-
-function getCountdown(targetIso) {
-  const diff = new Date(targetIso).getTime() - Date.now();
-  if (diff <= 0) return '🔔 Due now!';
-  const secs = Math.floor(diff / 1000);
-  const m = Math.floor(secs / 60);
-  const s = secs % 60;
-  const h = Math.floor(m / 60);
-  if (h > 0) return `${h}h ${m % 60}m`;
-  if (m > 0) return `${m}m ${s}s`;
-  return `${s}s`;
-}
-
-function renderReminders() {
-  const pending = reminders.filter(r => !r.completed);
-  if (remindersCountNum) remindersCountNum.textContent = pending.length;
-
-  if (pending.length > 0) {
-    remindersCountBadge.textContent = pending.length;
-    remindersCountBadge.classList.remove('hidden');
-  } else {
-    remindersCountBadge.classList.add('hidden');
-  }
-
-  if (pending.length === 0) {
-    remindersList.innerHTML = `<div class="empty-state">No reminders active right now.</div>`;
-    return;
-  }
-
-  pending.sort((a, b) => new Date(a.targetTime) - new Date(b.targetTime));
-  remindersList.innerHTML = '';
-
-  pending.forEach(r => {
-    const isDue = new Date(r.targetTime).getTime() <= Date.now();
-    const row = document.createElement('div');
-    row.className = `rem-item-card glass-inset ${isDue ? 'due' : ''}`;
-
-    const dt = new Date(r.targetTime);
-    const timeStr = dt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    const dateStr = dt.toLocaleDateString([], { month: 'short', day: 'numeric' });
-
-    row.innerHTML = `
-      <div class="rem-info">
-        <strong style="font-size:13px; color:var(--text-main);">${r.text}</strong>
-        <span class="rem-time-tag">${dateStr} at ${timeStr} • <span id="cd-${r.id}">${getCountdown(r.targetTime)}</span></span>
-      </div>
-      <div style="display:flex; gap:6px;">
-        <button class="btn-subtle btn-sm" onclick="snoozeRem('${r.id}')">+5m</button>
-        <button class="btn-primary-sm" onclick="completeRem('${r.id}')">✓ Done</button>
-        <button class="btn-subtle btn-sm" style="color:var(--danger);" onclick="deleteRem('${r.id}')">✕</button>
-      </div>
-    `;
-    remindersList.appendChild(row);
-  });
-}
-
-window.snoozeRem = async (id) => {
-  await fetch(`/api/reminders/${id}/snooze`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ minutes: 5 })
-  });
-  triggeredIds.delete(id);
-  alarmToast.classList.add('hidden');
-  fetchReminders();
-};
-
-window.completeRem = async (id) => {
-  await fetch(`/api/reminders/${id}/complete`, { method: 'POST' });
-  alarmToast.classList.add('hidden');
-  fetchReminders();
-};
-
-window.deleteRem = async (id) => {
-  await fetch(`/api/reminders/${id}`, { method: 'DELETE' });
-  fetchReminders();
-};
-
-addReminderForm.addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const text = remTextInput.value.trim();
-  const time = remTimeInput.value;
-  if (!text || !time) return;
-
-  const targetDate = new Date(time);
-  await fetch('/api/reminders', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ text, targetTime: targetDate.toISOString() })
-  });
-
-  remTextInput.value = '';
-  setDefaultReminderTime(15);
-  fetchReminders();
-});
-
-setInterval(() => {
-  const now = Date.now();
-  reminders.forEach(r => {
-    if (!r.completed) {
-      const el = document.getElementById(`cd-${r.id}`);
-      if (el) el.textContent = getCountdown(r.targetTime);
-
-      if (new Date(r.targetTime).getTime() <= now && !triggeredIds.has(r.id)) {
-        triggeredIds.add(r.id);
-        currentAlarmItem = r;
-        playAlertChime();
-        alarmMessage.textContent = r.text;
-        alarmToast.classList.remove('hidden');
-
-        if ('Notification' in window && Notification.permission === 'granted') {
-          new Notification('⏰ Reminder Due!', { body: r.text });
-        }
-        renderReminders();
-      }
-    }
-  });
-}, 1000);
-
-alarmSnoozeBtn?.addEventListener('click', () => {
-  if (currentAlarmItem) window.snoozeRem(currentAlarmItem.id);
-});
-alarmDismissBtn?.addEventListener('click', () => {
-  if (currentAlarmItem) window.completeRem(currentAlarmItem.id);
-});
-
-// ========================================================
 // 10. FAST ASSISTANT & DIRECT GOOGLE SEARCH
 // ========================================================
 function formatMarkdown(text) {
@@ -1544,7 +1438,10 @@ function formatMarkdown(text) {
 
   // Strip any internal tool/action tags from user view
   text = text
-    .replace(/\[\[?\s*(?:ADD_TASK|START_TIMER|ADD_ROUTINE|SAVE_NOTE|DEFEAT_URGE|TASK|TIMER|ROUTINE|NOTE)[\s\S]*?(?:\]\]?|$)/gi, '')
+    .replace(/\[\[?\s*(?:ADD_TASK|START_TIMER|ADD_ROUTINE|SAVE_NOTE|DEFEAT_URGE|QUIZ|FLASHCARD|CHIPS|PDF_PACK|AUDIT|ARTIFACT|SOLUTION_CARD|IMAGE_CARD|VISUAL_DIAGRAM|VISUAL_INTERACTIVE|TASK|TIMER|ROUTINE|NOTE)[\s\S]*?(?:\]\]?|$)/gi, '')
+    .replace(/^#{1,4}\s*[^\n]*Solution\s*Card[^\n]*$/gim, '')
+    .replace(/^#{0,4}\s*\*{0,2}Interactive\s+Diagram\*{0,2}\s*$/gim, '')
+    .replace(/#{1,4}\s*[^\n]*\bAudit\s*$/gim, '')
     .replace(/:\s*\d+\s*\]+/gi, '')
     .replace(/\[Pending Tasks[\s\S]*?\]/gi, '')
     .replace(/\[Pending Checklist Tasks[\s\S]*?\]/gi, '')
@@ -1558,19 +1455,41 @@ function formatMarkdown(text) {
 
   // Format reasoning blocks (e.g. <think>...</think> from Qwen/DeepSeek)
   html = html.replace(/&lt;think&gt;([\s\S]*?)&lt;\/think&gt;/gi, (match, p1) => {
-    return `<div class="think-block"><div class="think-block-title">🧠 Deep Reasoning / Think Harder</div>${p1.trim().replace(/\n/g, '<br>')}</div>`;
+    return `<div class="think-block"><div class="think-block-title">Reasoning</div>${p1.trim().replace(/\n/g, '<br>')}</div>`;
+  });
+
+  // Mermaid Visual Diagrams ```mermaid ... ```
+  html = html.replace(/```mermaid\r?\n([\s\S]*?)```/gi, (m, code) => {
+    const rawMermaid = code
+      .replace(/&amp;/g, '&')
+      .replace(/&lt;/g, '<')
+      .replace(/&gt;/g, '>')
+      .trim();
+    const encoded = encodeURIComponent(rawMermaid);
+    return `<div class="synapse-diagram-card"><div class="diagram-card-head"><span>Visual Diagram</span><button type="button" class="btn-diagram-copy" data-mermaid="${encoded}" onclick="copyDiagramCode(this)">Copy</button></div><div class="mermaid-render-target" data-mermaid="${encoded}">Rendering diagram...</div></div>`;
   });
 
   // Code blocks ```code```
-  html = html.replace(/```([a-zA-Z]*)\n([\s\S]*?)```/g, '<pre style="background:rgba(0,0,0,0.35); border:1px solid rgba(255,255,255,0.08); padding:10px 14px; border-radius:8px; overflow-x:auto; font-family:var(--font-mono); font-size:12px; margin:8px 0; color:var(--text-main);"><code>$2</code></pre>');
+  html = html.replace(/```([a-zA-Z]*)\r?\n([\s\S]*?)```/g, '<pre class="synapse-code-block"><code>$2</code></pre>');
 
-  // Links & inline code
-  html = html.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer" style="color:var(--primary); font-weight:600;">$1</a>');
-  html = html.replace(/`([^`]+)`/g, '<code style="background:rgba(0,0,0,0.15); padding:2px 5px; border-radius:4px; font-family:var(--font-mono); font-size:12px;">$1</code>');
+  // Strip junk Google utility links (google.co.in, images.google, translate.google) before rendering markdown links
+  const isCleanLinkHref = (url = '') => {
+    if (!url || !/^https?:\/\//i.test(url)) return false;
+    if (/^https?:\/\/(?:www\.|images\.|translate\.|maps\.|accounts\.|support\.)?google\.[a-z.]+\/?(?:\?.*|details.*)?$/i.test(url)) return false;
+    if (/\b(?:images\.google\.|translate\.google\.|google\.[a-z.]+\/search\?tbm=isch)\b/i.test(url)) return false;
+    return true;
+  };
+
+  html = html.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (m, label, href) => {
+    if (!isCleanLinkHref(href)) return '';
+    return `<a href="${href}" target="_blank" rel="noopener noreferrer" style="color:var(--primary); font-weight:600; text-decoration:underline; text-underline-offset:2px;">${label}</a>`;
+  });
+  html = html.replace(/`([^`]+)`/g, '<code class="synapse-inline-code">$1</code>');
   html = html.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
   html = html.replace(/\*([^*]+)\*/g, '<em>$1</em>');
 
   // Headers (ChatGPT & Meta AI style)
+  html = html.replace(/^#{4,6} (.*$)/gim, '<h5 style="margin:10px 0 4px; color:var(--text-main); font-weight:700; font-size:13.5px;">$1</h5>');
   html = html.replace(/^### (.*$)/gim, '<h4 style="margin:12px 0 6px; color:var(--text-main); font-weight:700; font-size:14px; display:flex; align-items:center; gap:6px;">$1</h4>');
   html = html.replace(/^## (.*$)/gim, '<h3 style="margin:14px 0 8px; color:var(--text-main); font-weight:800; font-size:15.5px;">$1</h3>');
   html = html.replace(/^# (.*$)/gim, '<h2 style="margin:16px 0 10px; color:var(--text-main); font-weight:800; font-size:17px;">$1</h2>');
@@ -1603,61 +1522,93 @@ function formatMarkdown(text) {
     return tableHtml;
   });
 
+  // Strip stray divider markers (`----`, `****`) cleanly
+  html = html.replace(/^\s*(?:\*{3,}|-{3,}|_{3,})\s*$/gm, '<hr style="border:none;border-top:1px solid var(--glass-border);margin:8px 0;">');
+
+  // Clean common extra LaTeX formatting macros (\rm, \earth, nested subscripts/superscripts before \frac)
+  const stripRawMacros = (s) => s
+    .replace(/\{\\rm\s*([^}]+)\}/g, '$1')
+    .replace(/\\rm\b/g, '')
+    .replace(/\\earth\b/g, 'Earth')
+    .replace(/\\textcircled\{([^}]+)\}/g, '$1')
+    .replace(/\^\{\s*\}/g, '')
+    .replace(/\^\{2\}/g, '²')
+    .replace(/\^\{3\}/g, '³')
+    .replace(/\^\{([^}]+)\}/g, '<sup>$1</sup>')
+    .replace(/_\{([^}]+)\}/g, '<sub>$1</sub>');
+
   // Math equation formatting (inline & display LaTeX)
   const cleanLatexSymbols = (str) => {
-    return str
+    return stripRawMacros(str)
+      .replace(/\\(?:left|right|big|Big|bigg|Bigg)\b/g, '')
+      .replace(/\\[,;:!]|\\quad|\\qquad/g, ' ')
       .replace(/\\boxed\{([^}]+)\}/g, '$1')
       .replace(/\\mathbf\{([^}]+)\}/g, '$1')
       .replace(/\\boldsymbol\{([^}]+)\}/g, '$1')
       .replace(/\\text\{([^}]+)\}/g, '$1')
       .replace(/\\mathrm\{([^}]+)\}/g, '$1')
-      .replace(/\\frac\{([^}]+)\}\{([^}]+)\}/g, '($1 / $2)')
+      .replace(/\\(?:d|t)?frac\{([^}]+)\}\{([^}]+)\}/g, '($1 / $2)')
       .replace(/\\sqrt\{([^}]+)\}/g, '√($1)')
-      .replace(/\\times/g, '×')
-      .replace(/\\cdot/g, '·')
-      .replace(/\\div/g, '÷')
-      .replace(/\\pm/g, '±')
-      .replace(/\\approx/g, '≈')
-      .replace(/\\le/g, '≤')
-      .replace(/\\ge/g, '≥')
-      .replace(/\\ne/g, '≠')
-      .replace(/\\rightarrow/g, '→')
-      .replace(/\\to/g, '→')
-      .replace(/\\Rightarrow/g, '⇒')
-      .replace(/\\Longleftrightarrow/g, '⟺')
-      .replace(/\\Delta/g, 'Δ')
-      .replace(/\\sum/g, 'Σ')
-      .replace(/\\int/g, '∫')
-      .replace(/\\partial/g, '∂')
-      .replace(/\\infty/g, '∞')
-      .replace(/\\alpha/g, 'α')
-      .replace(/\\beta/g, 'β')
-      .replace(/\\gamma/g, 'γ')
-      .replace(/\\theta/g, 'θ')
-      .replace(/\\lambda/g, 'λ')
-      .replace(/\\mu/g, 'μ')
-      .replace(/\\omega/g, 'ω')
-      .replace(/\\Omega/g, 'Ω')
-      .replace(/\\degree/g, '°');
+      .replace(/\\propto\b/g, '∝')
+      .replace(/\\times\b/g, '×')
+      .replace(/\\cdot\b/g, '·')
+      .replace(/\\div\b/g, '÷')
+      .replace(/\\pm\b/g, '±')
+      .replace(/\\approx\b/g, '≈')
+      .replace(/\\le\b|\\leq\b/g, '≤')
+      .replace(/\\ge\b|\\geq\b/g, '≥')
+      .replace(/\\ne\b|\\neq\b/g, '≠')
+      .replace(/\\rightarrow\b|\\to\b/g, '→')
+      .replace(/\\Rightarrow\b/g, '⇒')
+      .replace(/\\Longleftrightarrow\b/g, '⟺')
+      .replace(/\\Delta\b/g, 'Δ')
+      .replace(/\\sum\b/g, 'Σ')
+      .replace(/\\int\b/g, '∫')
+      .replace(/\\partial\b/g, '∂')
+      .replace(/\\infty\b/g, '∞')
+      .replace(/\\alpha\b/g, 'α')
+      .replace(/\\beta\b/g, 'β')
+      .replace(/\\gamma\b/g, 'γ')
+      .replace(/\\theta\b/g, 'θ')
+      .replace(/\\lambda\b/g, 'λ')
+      .replace(/\\mu\b/g, 'μ')
+      .replace(/\\omega\b/g, 'ω')
+      .replace(/\\Omega\b/g, 'Ω')
+      .replace(/\\degree\b/g, '°')
+      .replace(/_\{([^}]+)\}/g, '<sub>$1</sub>')
+      .replace(/\b([A-Za-z])_([0-9A-Za-z]+)\b/g, '$1<sub>$2</sub>')
+      .replace(/\s{2,}/g, ' ')
+      .trim();
   };
 
   html = html.replace(/\\\[([\s\S]*?)\\\]/g, (m, eq) => {
-    return `<div style="background:rgba(0,0,0,0.18); padding:8px 12px; border-radius:6px; margin:6px 0; font-family:var(--font-mono); font-size:13px; text-align:center; color:#38bdf8;">${cleanLatexSymbols(eq)}</div>`;
+    const cleaned = cleanLatexSymbols(eq);
+    return cleaned ? `<div class="synapse-formula-block">${cleaned}</div>` : '';
   });
-  html = html.replace(/\$\$([\s\S]*?)\$\$/g, (m, eq) => {
-    return `<div style="background:rgba(0,0,0,0.18); padding:8px 12px; border-radius:6px; margin:6px 0; font-family:var(--font-mono); font-size:13px; text-align:center; color:#38bdf8;">${cleanLatexSymbols(eq)}</div>`;
+  html = html.replace(/\$\$([\s\S]*?)(?:\$\$|$)/g, (m, eq) => {
+    const cleaned = cleanLatexSymbols(eq);
+    return cleaned ? `<div class="synapse-formula-block">${cleaned}</div>` : '';
   });
   html = html.replace(/\\\(([\s\S]*?)\\\)/g, (m, eq) => {
-    return `<code style="background:rgba(0,0,0,0.15); padding:2px 6px; border-radius:4px; font-family:var(--font-mono); font-size:12px; color:#38bdf8;">${cleanLatexSymbols(eq)}</code>`;
+    const cleaned = cleanLatexSymbols(eq);
+    return cleaned ? `<code class="synapse-inline-code" style="color:var(--formula-color);">${cleaned}</code>` : '';
   });
-  // Inline single $ equation (e.g. $I \times R$)
+  // Inline single $ equation (e.g. $I \times R$, $2r$) — skip currency amounts like "$55 billion" or "$99"
   html = html.replace(/\$([^\$\n]+?)\$/g, (match, eq) => {
-    if (/^\d+(\.\d+)?$/.test(eq.trim())) return match; // Keep currency like $10
-    return `<code style="background:rgba(0,0,0,0.15); padding:2px 6px; border-radius:4px; font-family:var(--font-mono); font-size:12px; color:#38bdf8;">${cleanLatexSymbols(eq)}</code>`;
+    const trimmed = eq.trim();
+    if (/^\d[\d,.\s]*(?:k|m|b|usd|inr|rs)?$/i.test(trimmed) && !/[=\\^_*/]/.test(trimmed)) return match;
+    if (/\b(?:billion|million|trillion|thousand|crore|lakh|usd|inr|per\s+month|per\s+year)\b/i.test(trimmed)) return match;
+    if (!/[=\\^_+*/<>α-ωΑ-Ω]/.test(trimmed) && trimmed.split(/\s+/).length > 4) return match;
+    const cleaned = cleanLatexSymbols(eq);
+    return cleaned ? `<code class="synapse-inline-code" style="color:var(--formula-color);">${cleaned}</code>` : '';
   });
+  // Catch any stray raw LaTeX tokens inside plain prose
+  if (/\\(?:frac|propto|times|cdot|sqrt|left|right)\b/.test(html)) {
+    html = cleanLatexSymbols(html);
+  }
 
   // Blockquotes
-  html = html.replace(/^>\s*(.+)$/gm, '<blockquote style="border-left:3px solid var(--primary); padding:6px 12px; margin:8px 0; background:rgba(59,130,246,0.06); border-radius:0 6px 6px 0; color:var(--text-secondary);">$1</blockquote>');
+  html = html.replace(/^>\s*(.+)$/gm, '<blockquote style="border-left:3px solid var(--primary); padding:6px 12px; margin:8px 0; background:var(--primary-light); border-radius:0 8px 8px 0; color:var(--text-secondary);">$1</blockquote>');
 
   // Unordered list items
   html = html.replace(/^\s*[-*•]\s+(.+)$/gm, '<li class="gpt-bullet">$1</li>');
@@ -1668,7 +1619,7 @@ function formatMarkdown(text) {
   html = html.replace(/((?:<li class="gpt-ordered"[^>]*>.*?<\/li>\s*)+)/g, '<ol style="margin-left:18px; margin-bottom:10px; line-height:1.6;">$1</ol>');
 
   html = html.split('\n\n').map(p => {
-    if (p.startsWith('<ul') || p.startsWith('<ol') || p.startsWith('<pre') || p.startsWith('<h') || p.startsWith('<blockquote') || p.startsWith('<div class="think-block"') || p.startsWith('<div style="overflow-x:auto')) return p;
+    if (p.startsWith('<ul') || p.startsWith('<ol') || p.startsWith('<pre') || p.startsWith('<h') || p.startsWith('<blockquote') || p.startsWith('<div class="think-block"') || p.startsWith('<div class="synapse-diagram-card"') || p.startsWith('<div class="synapse-formula-block"') || p.startsWith('<div style="overflow-x:auto')) return p;
     return `<p style="margin-bottom:8px; line-height:1.6;">${p.replace(/\n/g, '<br>')}</p>`;
   }).join('');
 
@@ -1740,7 +1691,9 @@ function renderRecentChatsList() {
     const cleanTitle = escapeHtml(t.title || 'Study Chat');
     return `
       <div class="chat-thread-item ${isActive ? 'active' : ''}" data-id="${t.id}" onclick="loadChatThread('${t.id}')">
-        <span class="chat-thread-icon">💬</span>
+        <span class="chat-thread-icon">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+        </span>
         <span class="chat-thread-title" title="${cleanTitle}">${cleanTitle}</span>
         <button type="button" class="btn-thread-delete" onclick="deleteChatThread('${t.id}', event)" title="Delete chat">✕</button>
       </div>
@@ -1762,18 +1715,32 @@ window.loadChatThread = (threadId) => {
     if (chatHero) {
       messagesContainer.appendChild(chatHero);
       chatHero.style.display = 'flex';
+      if (typeof updateDailyHeroSnapshot === 'function') updateDailyHeroSnapshot();
     }
   } else {
     if (chatHero) chatHero.style.display = 'none';
 
-    thread.messages.forEach(msg => {
+    thread.messages.forEach((msg, idx) => {
       if (msg.role === 'user') {
-        appendUserMessage(msg.html || msg.content);
+        const cleanTxt = msg.plainText || extractPlainUserPrompt(msg.content, msg.html);
+        appendUserMessage(cleanTxt, msg.attachment || extractLegacyAttachment(msg.html), idx);
         chatSessionHistory.push({ role: 'user', content: msg.content });
       } else {
         const { wrap, bubble } = createAssistantEntry();
         bubble.innerHTML = formatMarkdown(msg.content);
+        if (msg.research) try { prependResearchCard(bubble, msg.research); } catch (e) {}
+        if (msg.bookMatch && typeof appendBookMatchCard === 'function') try { appendBookMatchCard(bubble, msg.bookMatch); } catch (e) {}
+        if (msg.solutionCard && typeof appendSolutionNotebookCard === 'function') try { appendSolutionNotebookCard(bubble, msg.solutionCard); } catch (e) {}
+        if (msg.imageCard && typeof appendGeneratedImageCard === 'function') try { appendGeneratedImageCard(bubble, msg.imageCard); } catch (e) {}
+        if (msg.liveArtifact && typeof appendLiveArtifactCard === 'function') try { appendLiveArtifactCard(bubble, msg.liveArtifact); } catch (e) {}
+        if (msg.diagram && msg.diagram.svg) try { appendSavedDiagramCard(bubble, msg.diagram); } catch (e) {}
+        if (msg.quiz) try { appendQuizCard(bubble, msg.quiz); } catch (e) {}
+        if (msg.flashcard) try { appendFlashcardCard(bubble, msg.flashcard); } catch (e) {}
+        try { renderMermaidDiagrams(bubble); } catch (e) {}
         try { appendActionDock(wrap, msg.query || '', msg.content); } catch (e) {}
+        if (msg.chips && msg.chips.length) {
+          try { appendFollowUpChips(wrap, msg.chips, msg.query || '', msg.content); } catch (e) {}
+        }
         chatSessionHistory.push({ role: 'assistant', content: msg.content });
       }
     });
@@ -1808,6 +1775,7 @@ window.createNewChatThread = () => {
   if (chatHero) {
     messagesContainer.appendChild(chatHero);
     chatHero.style.display = 'flex';
+    if (typeof updateDailyHeroSnapshot === 'function') updateDailyHeroSnapshot();
   }
 
   switchTab('tab-chat');
@@ -1835,13 +1803,19 @@ window.deleteChatThread = (threadId, event) => {
   }
 };
 
-window.recordAssistantResponse = (replyText, query) => {
+window.recordAssistantResponse = (replyText, query, extras = {}) => {
   const currentThread = getOrCreateActiveThread();
   if (!currentThread.messages.some(m => m.role === 'assistant' && m.content === replyText)) {
     currentThread.messages.push({
       role: 'assistant',
       content: replyText,
       query: query || '',
+      research: extras.research || null,
+      quiz: extras.quiz || null,
+      flashcard: extras.flashcard || null,
+      liveArtifact: extras.liveArtifact || null,
+      diagram: extras.diagram || null,
+      chips: extras.chips || null,
       timestamp: Date.now()
     });
     currentThread.updatedAt = Date.now();
@@ -1862,12 +1836,53 @@ const CHAT_ICONS = {
   note: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path></svg>`
 };
 
-function appendUserMessage(text) {
+function extractPlainUserPrompt(content = '', html = '') {
+  const srcHtml = String(html || '');
+  if (srcHtml.includes('<div class="user-attached-thumb-wrap">') || srcHtml.includes('<div class="user-attached-file-pill">')) {
+    const tmp = document.createElement('div');
+    tmp.innerHTML = srcHtml;
+    tmp.querySelectorAll('.user-attached-thumb-wrap, .user-attached-file-pill').forEach(el => el.remove());
+    const t = tmp.innerText.trim();
+    if (t && t !== 'Please solve this question step-by-step.') return t;
+  }
+  const str = String(content || '');
+  const photoMatch = str.match(/User Question\/Note:\s*([\s\S]*)$/i);
+  if (photoMatch) return photoMatch[1].trim();
+  const docMatch = str.match(/\[USER INSTRUCTION \/ QUESTION\]:\s*([\s\S]*)$/i);
+  if (docMatch) return docMatch[1].trim();
+  return str.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+function extractLegacyAttachment(html = '') {
+  const srcHtml = String(html || '');
+  if (!srcHtml.includes('user-attached-')) return null;
+  const tmp = document.createElement('div');
+  tmp.innerHTML = srcHtml;
+  const img = tmp.querySelector('img.user-attached-img');
+  const titleEl = tmp.querySelector('.user-attached-thumb-wrap strong, .user-attached-file-pill strong');
+  return {
+    isImage: Boolean(img),
+    previewUrl: img?.getAttribute('src') || '',
+    dataUrl: img?.getAttribute('src') || '',
+    name: (titleEl?.innerText || 'Attached File').replace(/^📷\s*/, '').trim(),
+    sizeKb: ''
+  };
+}
+
+function appendUserMessage(text, attachment = null, msgIdx = null) {
   if (chatHero) chatHero.style.display = 'none';
+
+  const cleanText = (text && (text.includes('<div class="user-attached-thumb-wrap">') || text.includes('<div class="user-attached-file-pill">')))
+    ? extractPlainUserPrompt('', text)
+    : String(text || '');
+  const resolvedAtt = attachment || ((text && text.includes('user-attached-')) ? extractLegacyAttachment(text) : null);
 
   const row = document.createElement('div');
   row.className = 'message-row user';
-  row.dataset.rawText = text;
+  row.dataset.plainText = cleanText;
+  row.dataset.rawText = cleanText;
+  if (msgIdx !== null) row.dataset.msgIndex = String(msgIdx);
+  row._attachment = resolvedAtt || null;
 
   const wrap = document.createElement('div');
   wrap.className = 'msg-bubble-wrap';
@@ -1875,10 +1890,27 @@ function appendUserMessage(text) {
   const now = new Date();
   const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }).toLowerCase();
 
+  let attachmentHtml = '';
+  if (resolvedAtt?.isImage && (resolvedAtt.previewUrl || resolvedAtt.dataUrl)) {
+    const imgSrc = resolvedAtt.previewUrl || resolvedAtt.dataUrl;
+    const kbTxt = resolvedAtt.sizeKb ? `(${escapeHtml(String(resolvedAtt.sizeKb))} KB · Question Photo)` : 'Question Photo';
+    attachmentHtml = `
+      <div class="user-attached-thumb-wrap">
+        <img src="${escapeHtml(imgSrc)}" class="user-attached-img" alt="Uploaded Question">
+        <div>
+          <strong>${escapeHtml(resolvedAtt.name || 'Question Image')}</strong>
+          <span style="font-size:11px; color:var(--text-muted); display:block;">${kbTxt}</span>
+        </div>
+      </div>`;
+  } else if (resolvedAtt && resolvedAtt.name) {
+    attachmentHtml = `<div class="user-attached-file-pill">📄 <strong>${escapeHtml(resolvedAtt.name)}</strong></div>`;
+  }
+
   const bubble = document.createElement('div');
   bubble.className = 'message-bubble';
   bubble.innerHTML = `
-    <div class="msg-text-content">${escapeHtml(text)}</div>
+    ${attachmentHtml}
+    <div class="msg-text-content">${escapeHtml(cleanText || (resolvedAtt?.isImage ? 'Please explain this image step-by-step.' : ''))}</div>
     <div class="msg-meta-row">
       <span class="msg-time-stamp">${timeStr}</span>
       <span class="msg-check-marks" title="Delivered">✓✓</span>
@@ -1886,7 +1918,7 @@ function appendUserMessage(text) {
   `;
   wrap.appendChild(bubble);
 
-  // Modern Meta AI style User actions: Edit & Copy
+  // Clean User actions: Edit & Copy
   const userActions = document.createElement('div');
   userActions.className = 'user-msg-actions';
   userActions.innerHTML = `
@@ -1902,21 +1934,76 @@ function appendUserMessage(text) {
   row.appendChild(wrap);
   messagesContainer.appendChild(row);
   messagesContainer.scrollTop = messagesContainer.scrollHeight;
+  return row;
 }
 
 window.editUserMessage = (btn) => {
+  if (isGenerating) return;
   const row = btn.closest('.message-row.user');
-  const txt = row.dataset.rawText || row.querySelector('.message-bubble')?.innerText || '';
-  if (userInput) {
-    userInput.value = txt;
-    userInput.focus();
-    userInput.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-  }
+  if (!row) return;
+  const bubble = row.querySelector('.message-bubble');
+  const txtEl = row.querySelector('.msg-text-content');
+  if (!bubble || !txtEl || bubble.querySelector('.inline-edit-wrap')) return;
+
+  const originalTxt = row.dataset.plainText ?? txtEl.innerText ?? '';
+  const actionsEl = row.querySelector('.user-msg-actions');
+  if (actionsEl) actionsEl.style.display = 'none';
+  txtEl.style.display = 'none';
+
+  const editor = document.createElement('div');
+  editor.className = 'inline-edit-wrap';
+  editor.innerHTML = `
+    <textarea class="inline-edit-textarea" rows="3"></textarea>
+    <div class="inline-edit-actions">
+      <button type="button" class="btn-subtle btn-sm inline-edit-cancel">Cancel</button>
+      <button type="button" class="btn-primary-sm inline-edit-save">Save &amp; Update</button>
+    </div>
+  `;
+  const ta = editor.querySelector('.inline-edit-textarea');
+  ta.value = originalTxt;
+  bubble.appendChild(editor);
+  ta.focus();
+  ta.setSelectionRange(ta.value.length, ta.value.length);
+
+  const restoreBubble = () => {
+    editor.remove();
+    txtEl.style.display = '';
+    if (actionsEl) actionsEl.style.display = '';
+  };
+
+  editor.querySelector('.inline-edit-cancel')?.addEventListener('click', restoreBubble);
+  ta.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Escape') { ev.preventDefault(); restoreBubble(); }
+    if (ev.key === 'Enter' && !ev.shiftKey) {
+      ev.preventDefault();
+      editor.querySelector('.inline-edit-save')?.click();
+    }
+  });
+
+  editor.querySelector('.inline-edit-save')?.addEventListener('click', () => {
+    const newTxt = (ta.value || '').trim();
+    if (!newTxt) { restoreBubble(); return; }
+    restoreBubble();
+    window._editingUserRow = row;
+    if (row._attachment && row._attachment.isImage && (row._attachment.dataUrl || row._attachment.previewUrl)) {
+      attachedFile = {
+        isImage: true,
+        name: row._attachment.name || 'Question Photo',
+        size: Number(row._attachment.size || 65000),
+        dataUrl: row._attachment.dataUrl || row._attachment.previewUrl,
+        previewUrl: row._attachment.previewUrl || row._attachment.dataUrl
+      };
+    }
+    if (userInput && chatForm) {
+      userInput.value = newTxt;
+      chatForm.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+    }
+  });
 };
 
 window.copyUserMessage = (btn) => {
   const row = btn.closest('.message-row.user');
-  const txt = row.dataset.rawText || row.querySelector('.message-bubble')?.innerText || '';
+  const txt = row.dataset.plainText || row.querySelector('.msg-text-content')?.innerText || '';
   navigator.clipboard.writeText(txt).then(() => {
     btn.innerHTML = CHAT_ICONS.check;
     setTimeout(() => { btn.innerHTML = CHAT_ICONS.copy; }, 2000);
@@ -1932,7 +2019,7 @@ function createAssistantEntry() {
 
   const bubble = document.createElement('div');
   bubble.className = 'message-bubble';
-  bubble.innerHTML = '<em>Thinking...</em>';
+  bubble.innerHTML = '<div class="agent-thinking-pill"><span class="thinking-shimmer-dot"></span><span>Working</span></div>';
 
   wrap.appendChild(bubble);
   row.appendChild(wrap);
@@ -1958,23 +2045,20 @@ function appendActionDock(wrap, originalQuery, answerText) {
   dock.className = 'msg-action-dock meta-style-dock';
 
   dock.innerHTML = `
-    <button type="button" class="btn-dock-icon" title="Copy answer" onclick="copyAnswerText(this)">
+    <button type="button" class="btn-dock-icon" title="Copy" onclick="copyAnswerText(this)">
       ${CHAT_ICONS.copy}
     </button>
-    <button type="button" class="btn-dock-icon" title="Regenerate response" onclick="retryLastQuery(this)">
+    <button type="button" class="btn-dock-icon" title="Regenerate" onclick="retryLastQuery(this)">
       ${CHAT_ICONS.retry}
     </button>
-    <button type="button" class="btn-dock-icon" title="Helpful" onclick="handleThumbFeedback(this, true)">
-      ${CHAT_ICONS.thumbUp}
-    </button>
-    <button type="button" class="btn-dock-icon" title="Not helpful" onclick="handleThumbFeedback(this, false)">
-      ${CHAT_ICONS.thumbDown}
-    </button>
-    <button type="button" class="btn-dock-icon" title="Save to Notes" onclick="saveAnswerAsNote(this)">
+    <button type="button" class="btn-dock-icon" title="Save Note" onclick="saveAnswerAsNote(this)">
       ${CHAT_ICONS.note}
     </button>
-    <button type="button" class="btn-dock-icon" title="Read Aloud (Voice)" onclick="speakAnswerText(this)">
+    <button type="button" class="btn-dock-icon" title="Listen" onclick="speakAnswerText(this)">
       ${CHAT_ICONS.voice}
+    </button>
+    <button type="button" class="btn-dock-visual" title="Create interactive visual explorer for this answer" onclick="visualizeAnswerCard(this)">
+      Visualize
     </button>
   `;
 
@@ -1983,9 +2067,428 @@ function appendActionDock(wrap, originalQuery, answerText) {
   wrap.appendChild(dock);
 }
 
+function extractCleanVisualTopic(raw) {
+  return String(raw || '')
+    .replace(/^(?:create\s+(?:an?\s+)?interactive\s+visual\s+explorer\s+for|explain|visualize|draw|show\s+me|what\s+is)\s+/i, '')
+    .replace(/\s+(?:visually|with\s+an\s+interactive[\s\S]*|with\s+clear[\s\S]*|step[\s-]by[\s-]step[\s\S]*)$/i, '')
+    .replace(/\([^)]*Class\s*\d+[^)]*\)/gi, '')
+    .trim()
+    .slice(0, 64) || String(raw || '').trim().slice(0, 64);
+}
+
+function appendSavedDiagramCard(bubble, diag) {
+  if (!bubble || !diag || !diag.svg) return;
+  const card = document.createElement('div');
+  card.className = 'generated-visual-card morphic-card-in';
+  const blobUrl = URL.createObjectURL(new Blob([diag.svg], { type: 'image/svg+xml' }));
+  card.innerHTML = `
+    <div class="gvc-head">
+      <strong>${escapeHtml(diag.title || 'Visual Diagram')}</strong>
+      <a href="${blobUrl}" download="${escapeHtml((diag.title || 'diagram').toLowerCase().replace(/[^a-z0-9]+/g, '_'))}.svg" class="btn-subtle btn-sm">Download SVG</a>
+    </div>
+    <div class="gvc-svg-wrap">${diag.svg}</div>
+    ${diag.caption ? `<p class="gvc-caption">${escapeHtml(diag.caption)}</p>` : ''}
+  `;
+  bubble.appendChild(card);
+}
+
+function persistVisualOnBubble(bubble, extras) {
+  try {
+    const thread = typeof chatThreads !== 'undefined' ? chatThreads.find(t => t.id === activeThreadId) : null;
+    if (!thread || !Array.isArray(thread.messages) || !thread.messages.length) return;
+    const scope = (typeof messagesContainer !== 'undefined' && messagesContainer) ? messagesContainer : document;
+    const allAsst = [...scope.querySelectorAll('.message-row.assistant .message-bubble')];
+    const domIdx = allAsst.indexOf(bubble);
+    const asstMsgs = thread.messages.filter(m => m.role === 'assistant');
+    const target = domIdx >= 0 && asstMsgs[domIdx] ? asstMsgs[domIdx] : asstMsgs[asstMsgs.length - 1];
+    if (target) {
+      Object.assign(target, extras);
+      saveChatThreads();
+    }
+  } catch {}
+}
+
+async function attachAutoVisualCard(bubble, rawTopic, preferInteractive = false) {
+  const topic = extractCleanVisualTopic(rawTopic);
+  if (!bubble || !topic) return;
+  if (bubble.querySelector('.live-artifact-card, .generated-visual-card')) return;
+  const loader = document.createElement('div');
+  loader.className = 'generated-visual-card morphic-card-in';
+  loader.innerHTML = `<div class="magic-loading-state"><span class="thinking-shimmer-dot"></span><span>Creating ${preferInteractive ? 'interactive visual explorer' : 'concept diagram'} for ${escapeHtml(topic)}...</span></div>`;
+  bubble.appendChild(loader);
+  if (typeof messagesContainer !== 'undefined' && messagesContainer) {
+    messagesContainer.scrollTop = messagesContainer.scrollHeight;
+  }
+
+  try {
+    if (preferInteractive) {
+      const r = await fetch('/api/visual/interactive', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ topic, className: typeof activeVaultClass !== 'undefined' ? activeVaultClass : '' })
+      });
+      const j = await r.json();
+      loader.remove();
+      if (j.html && typeof appendLiveArtifactCard === 'function') {
+        const art = { title: j.title || topic, html: j.html };
+        appendLiveArtifactCard(bubble, art);
+        persistVisualOnBubble(bubble, { liveArtifact: art });
+      }
+    } else {
+      const r = await fetch('/api/visual/diagram', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prompt: topic })
+      });
+      const j = await r.json();
+      loader.remove();
+      if (j.svg) {
+        const diag = { title: j.title || topic, caption: j.caption || '', svg: j.svg };
+        appendSavedDiagramCard(bubble, diag);
+        persistVisualOnBubble(bubble, { diagram: diag });
+      }
+    }
+  } catch (err) {
+    loader.remove();
+  }
+}
+
+window.visualizeAnswerCard = async function (btn) {
+  const dock = btn?.closest('.msg-action-dock');
+  const wrap = dock?.closest('.message-wrapper, .message-row') || dock?.parentElement;
+  const bubble = wrap?.querySelector('.message-bubble');
+  if (!dock || !bubble) return;
+
+  const rawTopic = (dock.dataset.query || '').trim() || (dock.dataset.answer || '').replace(/[#*`_\[\]]/g, ' ').trim().slice(0, 90);
+  if (!rawTopic) return;
+  if (bubble.querySelector('.live-artifact-card')) {
+    bubble.querySelector('.live-artifact-card').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    return;
+  }
+
+  btn.disabled = true;
+  const prevLabel = btn.textContent;
+  btn.textContent = 'Creating...';
+  await attachAutoVisualCard(bubble, rawTopic, true);
+  btn.textContent = 'Visualized ✓';
+  setTimeout(() => {
+    btn.disabled = false;
+    btn.textContent = prevLabel;
+  }, 1800);
+};
+
+function appendQuizCard(bubble, quiz) {
+  if (!bubble || !quiz || !quiz.question || !Array.isArray(quiz.options)) return;
+  const card = document.createElement('div');
+  card.className = 'chat-quiz-card';
+  const letters = ['A', 'B', 'C', 'D'];
+  const correctIdx = typeof quiz.correctIndex === 'number' ? quiz.correctIndex : 0;
+
+  card.innerHTML = `
+    <div class="quiz-card-top">
+      <span class="quiz-card-badge">Quick Check</span>
+    </div>
+    <div class="quiz-card-q">${escapeHtml(quiz.question)}</div>
+    <div class="quiz-options-list"></div>
+    <div class="quiz-explanation-box"></div>
+    <div class="quiz-next-row" style="display:none;">
+      <button type="button" class="btn-quiz-next">Ask another question →</button>
+    </div>
+  `;
+
+  const optsList = card.querySelector('.quiz-options-list');
+  const expBox = card.querySelector('.quiz-explanation-box');
+  const nextRow = card.querySelector('.quiz-next-row');
+
+  quiz.options.slice(0, 4).forEach((optText, i) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'quiz-opt-btn';
+    btn.innerHTML = `<span class="quiz-opt-letter">${letters[i]}</span><span>${escapeHtml(optText)}</span>`;
+    btn.addEventListener('click', () => {
+      const allBtns = optsList.querySelectorAll('.quiz-opt-btn');
+      allBtns.forEach(b => b.disabled = true);
+      if (i === correctIdx) {
+        btn.classList.add('correct');
+        if (typeof playAlertChime === 'function') playAlertChime();
+        if (typeof awardStudyReward === 'function') {
+          awardStudyReward({ xp: 15, bonusCredits: 5, reason: 'Quiz Mastered' });
+        }
+      } else {
+        btn.classList.add('wrong');
+        if (allBtns[correctIdx]) allBtns[correctIdx].classList.add('correct');
+      }
+      if (expBox) {
+        const prefix = i === correctIdx ? 'Correct! ' : `Answer: ${letters[correctIdx]}. `;
+        expBox.textContent = prefix + (quiz.explanation || '');
+        expBox.classList.add('visible');
+      }
+      if (nextRow) nextRow.style.display = 'flex';
+      messagesContainer.scrollTop = messagesContainer.scrollHeight;
+    });
+    optsList.appendChild(btn);
+  });
+
+  nextRow?.querySelector('.btn-quiz-next')?.addEventListener('click', () => {
+    if (userInput && chatForm) {
+      userInput.value = 'Nice, give me one slightly trickier follow-up quiz question!';
+      chatForm.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+    }
+  });
+
+  bubble.appendChild(card);
+}
+
+function appendFlashcardCard(bubble, cardData) {
+  if (!bubble || !cardData || !cardData.front) return;
+  const card = document.createElement('div');
+  card.className = 'chat-flashcard';
+  card.innerHTML = `
+    <div class="flashcard-label">
+      <span>Memory Card</span>
+      <span class="fc-hint">Tap to reveal</span>
+    </div>
+    <div class="flashcard-front">${escapeHtml(cardData.front)}</div>
+    <div class="flashcard-back">${escapeHtml(cardData.back || '')}</div>
+  `;
+  card.addEventListener('click', () => {
+    card.classList.toggle('revealed');
+    const hint = card.querySelector('.fc-hint');
+    if (hint) hint.textContent = card.classList.contains('revealed') ? 'Tap to hide' : 'Tap to reveal';
+  });
+  bubble.appendChild(card);
+}
+
+function buildFallbackChips(originalQuery = '', answerText = '') {
+  const combined = `${originalQuery} ${answerText}`.toLowerCase();
+  if (/(?:formula|physics|maths|chemistry|calculus|velocity|equation|derivation|law|theorem|react|code|python)/i.test(combined)) {
+    return ['Quiz me on this', 'Real-life example', 'Solve 1 numerical'];
+  }
+  if (/^(?:hi|hello|hey|hlo|kaise|namaste|yo|sup)\b/i.test((originalQuery || '').trim().toLowerCase())) {
+    return ['Plan today\'s study', 'Test me with a quiz', 'Start 25m focus'];
+  }
+  return ['Test me on this', 'Explain simpler', 'Next step?'];
+}
+
+function appendFollowUpChips(wrap, chips, originalQuery = '', answerText = '') {
+  if (!wrap || !answerText || answerText.startsWith('⚠️') || answerText.includes('Connection Notice')) return;
+  const existing = wrap.querySelector('.followup-chips-row');
+  if (existing) existing.remove();
+
+  const finalChips = (Array.isArray(chips) && chips.length > 0)
+    ? chips
+    : buildFallbackChips(originalQuery, answerText);
+
+  if (!finalChips || finalChips.length === 0) return;
+
+  const row = document.createElement('div');
+  row.className = 'followup-chips-row';
+  finalChips.slice(0, 3).forEach((chipText) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'followup-chip';
+    btn.innerHTML = `<span>${escapeHtml(chipText)}</span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>`;
+    btn.addEventListener('click', () => {
+      if (userInput && chatForm && !isGenerating) {
+        userInput.value = chipText;
+        chatForm.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+      }
+    });
+    row.appendChild(btn);
+  });
+  wrap.appendChild(row);
+}
+
+function updateDailyHeroSnapshot() {
+  const heroGreeting = document.getElementById('heroStudentGreeting');
+  const kickerText = document.getElementById('heroDailyKickerText');
+  const streakLabel = document.getElementById('heroStreakLabel');
+  const tasksLabel = document.getElementById('heroTasksLabel');
+  const focusLabel = document.getElementById('heroFocusLabel');
+
+  const savedName = (localStorage.getItem('synapse_student_name') || '').trim();
+  const hr = new Date().getHours();
+  let timeWord = 'What are we working on today?';
+  let kicker = 'Daily Workspace';
+  if (hr >= 5 && hr < 12) {
+    timeWord = savedName ? `Good morning, ${savedName}` : 'Good morning — what\'s the focus?';
+    kicker = 'Morning Focus';
+  } else if (hr >= 12 && hr < 17) {
+    timeWord = savedName ? `Afternoon session, ${savedName}` : 'What are we tackling this afternoon?';
+    kicker = 'Afternoon Session';
+  } else if (hr >= 17 && hr < 22) {
+    timeWord = savedName ? `Good evening, ${savedName}` : 'Good evening — ready to dive in?';
+    kicker = 'Evening Study';
+  } else {
+    timeWord = savedName ? `Late-night grind, ${savedName}` : 'Late-night study session?';
+    kicker = 'Night Focus';
+  }
+
+  if (heroGreeting) heroGreeting.textContent = timeWord;
+  if (kickerText) kickerText.textContent = kicker;
+  if (streakLabel) streakLabel.textContent = `${disciplineStats?.streak || 5}d streak`;
+  const pendingCount = (tasks || []).filter(t => !t.completed).length;
+  if (tasksLabel) tasksLabel.textContent = pendingCount === 1 ? '1 task left' : `${pendingCount} tasks left`;
+  if (focusLabel) focusLabel.textContent = `${disciplineStats?.todayFocusMinutes || 0}m today`;
+}
+window.updateDailyHeroSnapshot = updateDailyHeroSnapshot;
+
+window.copyDiagramCode = (btn) => {
+  try {
+    const code = decodeURIComponent(btn.dataset.mermaid || '');
+    navigator.clipboard.writeText(code).then(() => {
+      const prev = btn.textContent;
+      btn.textContent = 'Copied';
+      setTimeout(() => { btn.textContent = prev; }, 1600);
+    });
+  } catch (e) {}
+};
+
+async function renderMermaidDiagrams(container) {
+  if (!container || typeof window.mermaid === 'undefined') return;
+  const targets = container.querySelectorAll('.mermaid-render-target[data-mermaid]:not([data-rendered="true"])');
+  if (!targets.length) return;
+
+  const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+  try {
+    window.mermaid.initialize({
+      startOnLoad: false,
+      securityLevel: 'loose',
+      theme: isDark ? 'dark' : 'neutral',
+      fontFamily: "'Plus Jakarta Sans', sans-serif",
+      flowchart: { htmlLabels: false, useMaxWidth: true, padding: 16 }
+    });
+  } catch (e) {}
+
+  for (const el of targets) {
+    try {
+      const code = decodeURIComponent(el.dataset.mermaid || '');
+      if (!code) continue;
+      const uid = 'mmd_' + Math.random().toString(36).slice(2, 10);
+      const { svg } = await window.mermaid.render(uid, code);
+      el.innerHTML = svg;
+      el.setAttribute('data-rendered', 'true');
+    } catch (err) {
+      // Safe fallback to clean preformatted diagram text if syntax fails
+      try {
+        const code = decodeURIComponent(el.dataset.mermaid || '');
+        el.innerHTML = `<pre class="synapse-code-block" style="margin:0;width:100%;"><code>${escapeHtml(code)}</code></pre>`;
+        el.setAttribute('data-rendered', 'true');
+      } catch (e2) {}
+    }
+  }
+}
+
+function isCleanClientSourceUrl(url = '') {
+  if (!url || typeof url !== 'string' || !url.startsWith('https://')) return false;
+  if (/^https?:\/\/(?:www\.|images\.|translate\.|maps\.|accounts\.|support\.|classroom\.)?google\.[a-z.]+\/?(?:\?.*|details.*)?$/i.test(url)) return false;
+  if (/\b(?:images\.google\.|translate\.google\.|google\.[a-z.]+\/search)\b/i.test(url)) return false;
+  return true;
+}
+
+function prependResearchCard(bubble, research) {
+  if (!bubble || !research) return;
+  const existing = bubble.querySelector('.chat-research-card');
+  if (existing) existing.remove();
+
+  const hasImage = Boolean(research.imageUrl);
+  const sources = (Array.isArray(research.sources) ? research.sources : []).filter(s => s && isCleanClientSourceUrl(s.url));
+  if (!hasImage && sources.length === 0) return;
+
+  const card = document.createElement('details');
+  card.className = 'chat-research-card chat-sources-strip';
+  card.innerHTML = `
+    <summary class="research-card-summary">
+      <span class="research-summary-left">
+        <span class="research-summary-dot"></span>
+        <span>${sources.length} Source${sources.length === 1 ? '' : 's'} checked</span>
+      </span>
+      <span class="research-summary-chevron">▾</span>
+    </summary>
+    <div class="research-media-row"></div>
+  `;
+
+  const row = card.querySelector('.research-media-row');
+  if (hasImage) {
+    const link = document.createElement('a');
+    link.href = research.imageUrl;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.className = 'research-ref-thumb-link';
+    const img = document.createElement('img');
+    img.src = research.imageUrl;
+    img.alt = research.title || 'Reference image';
+    img.className = 'research-ref-thumb';
+    img.onerror = () => link.remove();
+    link.appendChild(img);
+    row.appendChild(link);
+  }
+
+  const list = document.createElement('div');
+  list.className = 'research-sources-list';
+  sources.slice(0, 4).forEach((s) => {
+    const a = document.createElement('a');
+    a.href = s.url;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    a.className = 'research-source-pill';
+    a.innerHTML = `<span>${escapeHtml(s.title)}</span><span>↗</span>`;
+    list.appendChild(a);
+  });
+  row.appendChild(list);
+
+  bubble.insertBefore(card, bubble.firstChild);
+}
+
+function parseClientInteractiveTags(rawText = '') {
+  const result = { quiz: null, flashcard: null, chips: null };
+  const quizMatch = rawText.match(/\[\[\s*QUIZ:\s*([^\]\r\n]+?)\s*\]\]/i);
+  if (quizMatch) {
+    const parts = quizMatch[1].split('|').map(p => p.trim());
+    if (parts.length >= 6) {
+      result.quiz = {
+        question: parts[0],
+        options: [parts[1], parts[2], parts[3], parts[4]],
+        correctIndex: Math.max(0, Math.min(3, parseInt(parts[5], 10) || 0)),
+        explanation: parts[6] || ''
+      };
+    }
+  }
+  const flashMatch = rawText.match(/\[\[\s*FLASHCARD:\s*([^\]\r\n]+?)\s*\]\]/i);
+  if (flashMatch) {
+    const parts = flashMatch[1].split('|').map(p => p.trim());
+    if (parts.length >= 2) {
+      result.flashcard = { front: parts[0], back: parts.slice(1).join(' | ') };
+    }
+  }
+  const chipsMatch = rawText.match(/\[\[\s*CHIPS:\s*([^\]\r\n]+?)\s*\]\]/i);
+  if (chipsMatch) {
+    result.chips = chipsMatch[1].split('|').map(c => c.trim()).filter(c => c.length > 0 && c.length <= 60).slice(0, 3);
+  }
+  return result;
+}
+
 window.retryLastQuery = (btn) => {
+  if (isGenerating) return;
   const dock = btn.closest('.msg-action-dock');
-  const q = dock.dataset.query || '';
+  const assistantRow = btn.closest('.message-row.assistant');
+  let prevUserRow = assistantRow?.previousElementSibling;
+  while (prevUserRow && !prevUserRow.classList.contains('user')) {
+    prevUserRow = prevUserRow.previousElementSibling;
+  }
+  const q = prevUserRow?.dataset?.plainText || dock?.dataset?.query || '';
+  if (prevUserRow) {
+    window._editingUserRow = prevUserRow;
+    if (prevUserRow._attachment?.isImage && (prevUserRow._attachment.dataUrl || prevUserRow._attachment.previewUrl)) {
+      attachedFile = {
+        isImage: true,
+        name: prevUserRow._attachment.name || 'Question Photo',
+        size: Number(prevUserRow._attachment.size || 65000),
+        dataUrl: prevUserRow._attachment.dataUrl || prevUserRow._attachment.previewUrl,
+        previewUrl: prevUserRow._attachment.previewUrl || prevUserRow._attachment.dataUrl
+      };
+    }
+  }
   if (q && userInput && chatForm) {
     userInput.value = q;
     chatForm.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
@@ -2012,43 +2515,73 @@ window.copyAnswerText = (btn) => {
   });
 };
 
+window._activeSpeechCancel = false;
 window.speakAnswerText = (btn) => {
   const dock = btn.closest('.msg-action-dock');
-  const txt = dock.dataset.answer || '';
-  if (!txt) return;
-  if ('speechSynthesis' in window) {
-    if (window.speechSynthesis.speaking) {
-      window.speechSynthesis.cancel();
+  const txt = dock?.dataset?.answer || '';
+  if (!txt || !('speechSynthesis' in window)) return;
+  if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+    window._activeSpeechCancel = true;
+    window.speechSynthesis.cancel();
+    btn.innerHTML = CHAT_ICONS.voice;
+    return;
+  }
+  const cleanSpeech = txt
+    .replace(/\[\[([\s\S]*?)\]\]/g, '')
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/https?:\/\/\S+/g, '')
+    .replace(/[*#`_~\[\]]/g, '')
+    .replace(/×/g, ' into ')
+    .replace(/÷/g, ' divided by ')
+    .replace(/∝/g, ' is proportional to ')
+    .replace(/²/g, ' squared ')
+    .replace(/³/g, ' cubed ')
+    .replace(/√/g, ' square root of ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 1400);
+  if (!cleanSpeech) return;
+
+  // Chunk into <=155 char phrases so Android Chrome WebSpeech never stops mid-sentence
+  const parts = cleanSpeech.match(/[^.!?\n]{1,155}(?:[.!?\n]+|$)/g) || [cleanSpeech];
+  let idx = 0;
+  window._activeSpeechCancel = false;
+  btn.innerHTML = CHAT_ICONS.stop;
+
+  const speakNext = () => {
+    if (window._activeSpeechCancel || idx >= parts.length) {
       btn.innerHTML = CHAT_ICONS.voice;
       return;
     }
-    const cleanSpeech = txt.replace(/[*#`_~\[\]]/g, '').replace(/https?:\/\/\S+/g, '');
-    const utter = new SpeechSynthesisUtterance(cleanSpeech.slice(0, 1000));
-    utter.onend = () => { btn.innerHTML = CHAT_ICONS.voice; };
-    utter.onerror = () => { btn.innerHTML = CHAT_ICONS.voice; };
-    btn.innerHTML = CHAT_ICONS.stop;
-    window.speechSynthesis.speak(utter);
-  }
+    const chunk = parts[idx++].trim();
+    if (!chunk) { speakNext(); return; }
+    const u = new SpeechSynthesisUtterance(chunk);
+    u.lang = /[\u0900-\u097F]/.test(chunk) ? 'hi-IN' : 'en-IN';
+    u.rate = 0.98;
+    u.onend = speakNext;
+    u.onerror = () => { btn.innerHTML = CHAT_ICONS.voice; };
+    window.speechSynthesis.speak(u);
+  };
+  speakNext();
 };
 
 window.saveAnswerAsNote = async (btn) => {
   const dock = btn.closest('.msg-action-dock');
-  const query = dock.dataset.query || 'Study Note';
-  const content = dock.dataset.answer || '';
+  const query = dock?.dataset?.query || 'Study Note';
+  const content = dock?.dataset?.answer || '';
+  if (!content) return;
 
   btn.innerHTML = CHAT_ICONS.check;
-  try {
-    await fetch('/api/notes', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        title: query.slice(0, 36) || 'Study Note',
-        content: content
-      })
-    });
-    fetchNotes();
-    showToast('Saved to your Notes!', 'success', '📝', 2500);
-  } catch {}
+  const cleanTitle = (typeof extractCleanVisualTopic === 'function' ? extractCleanVisualTopic(query) : query)
+    .slice(0, 48) || 'Study Note';
+  await saveStructuredNote({
+    title: cleanTitle,
+    content,
+    tag: detectSubjectFromText(`${query} ${content}`),
+    noteType: /\b(?:q\d|question|formula|step)\b/i.test(content) ? 'Solved Q&A' : 'Quick Remember',
+    className: typeof activeVaultClass !== 'undefined' ? activeVaultClass : ''
+  });
+  showToast('Saved to Quick Remember Notes!', 'success', '📝', 2600);
   setTimeout(() => { btn.innerHTML = CHAT_ICONS.note; }, 2000);
 };
 
@@ -2084,7 +2617,7 @@ chatHeroFocusBtn?.addEventListener('click', () => {
 });
 
 chatHeroRoutineBtn?.addEventListener('click', () => {
-  switchTab('tab-routine');
+  switchTab('tab-vault');
 });
 
 clearAllChatsBtn?.addEventListener('click', (e) => {
@@ -2177,13 +2710,59 @@ async function extractTextFromImage(file) {
   return { text: res.data.text.trim(), dataUrl };
 }
 
-// File Upload & Attachment Handling (Question Photos, Notes, Syllabus, PDFs)
+async function compressImageToDataUrl(file, maxDim = 1200, quality = 0.80) {
+  const rawDataUrl = await new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(new Error('Failed to read image file'));
+    reader.readAsDataURL(file);
+  });
+
+  try {
+    const img = await new Promise((resolve, reject) => {
+      const i = new Image();
+      i.onload = () => resolve(i);
+      i.onerror = reject;
+      i.src = rawDataUrl;
+    });
+
+    const w = img.naturalWidth || img.width;
+    const h = img.naturalHeight || img.height;
+    if (!w || !h) return rawDataUrl;
+    if (Math.max(w, h) <= maxDim && rawDataUrl.length < 320000) return rawDataUrl;
+
+    const scale = Math.min(1, maxDim / Math.max(w, h));
+    const targetW = Math.max(32, Math.round(w * scale));
+    const targetH = Math.max(32, Math.round(h * scale));
+
+    const canvas = document.createElement('canvas');
+    canvas.width = targetW;
+    canvas.height = targetH;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, targetW, targetH);
+    ctx.drawImage(img, 0, 0, targetW, targetH);
+    let out = canvas.toDataURL('image/jpeg', quality);
+    if (out.length > 620000) {
+      out = canvas.toDataURL('image/jpeg', 0.66);
+    }
+    return out;
+  } catch {
+    return rawDataUrl;
+  }
+}
+
+// File Upload & Attachment Handling (Question Photos, Lecture Audio, Notes, Syllabus, PDFs)
 chatFileInput?.addEventListener('change', async (e) => {
   const file = e.target.files && e.target.files[0];
   if (!file) return;
 
-  if (file.size > 8 * 1024 * 1024) {
-    showToast('File exceeds 8MB limit. Please attach a smaller image or document.', 'warning', '⚠️');
+  const isImg = file.type.startsWith('image/') || /\.(png|jpe?g|webp)$/i.test(file.name);
+  const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+  const isAudio = file.type.startsWith('audio/') || /\.(m4a|mp3|wav|ogg|webm)$/i.test(file.name);
+
+  if (file.size > 12 * 1024 * 1024) {
+    showToast('File exceeds 12MB limit. Please attach a smaller file.', 'warning', '⚠️');
     chatFileInput.value = '';
     return;
   }
@@ -2193,20 +2772,55 @@ chatFileInput?.addEventListener('change', async (e) => {
   if (fileBadgeSize) fileBadgeSize.textContent = `(${kb} KB)`;
   if (fileAttachmentBadge) fileAttachmentBadge.classList.remove('hidden');
 
-  const isImg = file.type.startsWith('image/') || /\.(png|jpe?g|webp)$/i.test(file.name);
-  const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
-
   try {
-    if (isImg) {
-      // 1. Immediately read image as dataUrl (<15ms) - Zero hanging, zero CDN wait
-      const dataUrl = await new Promise((resolve, reject) => {
+    if (isAudio) {
+      if (fileBadgeIcon) {
+        fileBadgeIcon.textContent = '🎧';
+        fileBadgeIcon.classList.remove('hidden');
+      }
+      if (fileBadgeThumb) fileBadgeThumb.classList.add('hidden');
+      if (fileBadgeStatus) {
+        fileBadgeStatus.textContent = '⏳ Transcribing lecture audio via Whisper...';
+        fileBadgeStatus.className = 'file-badge-status processing';
+      }
+      const audioBase64 = await new Promise((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = () => resolve(reader.result);
-        reader.onerror = () => reject(new Error('Failed to read image file'));
+        reader.onerror = () => reject(new Error('Failed to read audio file'));
         reader.readAsDataURL(file);
       });
+      const trRes = await fetch('/api/transcribe', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-groq-key': (localStorage.getItem('synapse_groq_key') || '').trim()
+        },
+        body: JSON.stringify({ audioBase64, mimeType: file.type || 'audio/mp4' })
+      });
+      const trJson = await trRes.json();
+      if (!trRes.ok || !trJson.text) throw new Error(trJson.error || 'Audio transcription failed');
+      attachedFile = {
+        name: file.name,
+        size: file.size,
+        text: `[LECTURE AUDIO TRANSCRIPT (${file.name})]:\n${trJson.text}`,
+        isDoc: true
+      };
+      if (fileBadgeStatus) {
+        fileBadgeStatus.textContent = '✅ Lecture Transcribed — Ready to generate notes & quiz!';
+        fileBadgeStatus.className = 'file-badge-status';
+      }
+      if (userInput && !userInput.value.trim()) {
+        userInput.value = 'Convert this lecture transcript into structured notes, key formulas, and 3 practice questions.';
+      }
+    } else if (isImg) {
+      if (fileBadgeStatus) {
+        fileBadgeStatus.textContent = '⏳ Optimizing photo for AI Vision...';
+        fileBadgeStatus.className = 'file-badge-status processing';
+      }
+      const dataUrl = await compressImageToDataUrl(file);
+      const compressedBytes = Math.round((dataUrl.length * 3) / 4);
 
-      // 2. Immediately show thumbnail and arm attachedFile!
+      // Immediately show thumbnail and arm attachedFile!
       if (fileBadgeThumb) {
         fileBadgeThumb.src = dataUrl;
         fileBadgeThumb.classList.remove('hidden');
@@ -2215,7 +2829,7 @@ chatFileInput?.addEventListener('change', async (e) => {
 
       attachedFile = {
         name: file.name,
-        size: file.size,
+        size: compressedBytes || file.size,
         text: '',
         isImage: true,
         dataUrl: dataUrl,
@@ -2223,10 +2837,11 @@ chatFileInput?.addEventListener('change', async (e) => {
       };
 
       if (fileBadgeStatus) {
-        fileBadgeStatus.textContent = '✅ Photo Attached — Ready to solve!';
+        fileBadgeStatus.textContent = `✅ Photo Ready (${Math.round((compressedBytes || file.size) / 1024)} KB)`;
         fileBadgeStatus.className = 'file-badge-status';
       }
-      showToast('📷 Question Photo attached! Type your question or tap Send to solve.', 'info', '📷');
+      document.getElementById('fileQuickActions')?.classList.remove('hidden');
+      showToast('📷 Photo optimized & ready! Pick an action or tap Send.', 'info', '📷');
     } else if (isPdf) {
       if (fileBadgeIcon) {
         fileBadgeIcon.textContent = '📕';
@@ -2294,6 +2909,7 @@ chatFileInput?.addEventListener('change', async (e) => {
 removeAttachmentBtn?.addEventListener('click', () => {
   attachedFile = null;
   if (fileAttachmentBadge) fileAttachmentBadge.classList.add('hidden');
+  document.getElementById('fileQuickActions')?.classList.add('hidden');
   if (fileBadgeThumb) {
     fileBadgeThumb.src = '';
     fileBadgeThumb.classList.add('hidden');
@@ -2304,6 +2920,31 @@ removeAttachmentBtn?.addEventListener('click', () => {
   }
   if (fileBadgeStatus) fileBadgeStatus.textContent = '';
   if (chatFileInput) chatFileInput.value = '';
+});
+
+document.getElementById('fileQuickActions')?.addEventListener('click', (e) => {
+  const qBtn = e.target.closest('.file-q-btn');
+  if (!qBtn || !userInput || !chatForm) return;
+  userInput.value = qBtn.dataset.prompt || '';
+  chatForm.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+});
+
+userInput?.addEventListener('paste', (e) => {
+  const items = e.clipboardData?.items;
+  if (!items || !chatFileInput) return;
+  for (const item of items) {
+    if (item.type && item.type.startsWith('image/')) {
+      const f = item.getAsFile();
+      if (f) {
+        const dt = new DataTransfer();
+        dt.items.add(f);
+        chatFileInput.files = dt.files;
+        chatFileInput.dispatchEvent(new Event('change'));
+        e.preventDefault();
+        break;
+      }
+    }
+  }
 });
 
 // ========================================================
@@ -2520,34 +3161,36 @@ chatForm.addEventListener('submit', async (e) => {
   const rawText = userInput.value.trim();
   if (!rawText && !attachedFile) return;
 
-  let displayHtml = '';
+  let plainUserText = rawText;
   let promptText = rawText;
   let attachedImgData = null;
+  let attachedMeta = null;
 
   if (attachedFile) {
     const kb = (attachedFile.size / 1024).toFixed(1);
     if (attachedFile.isImage) {
       attachedImgData = attachedFile.dataUrl;
-      displayHtml = `
-        <div class="user-attached-thumb-wrap">
-          <img src="${attachedFile.previewUrl}" class="user-attached-img" alt="Uploaded Question">
-          <div>
-            <strong>📷 ${escapeHtml(attachedFile.name)}</strong>
-            <span style="font-size:11px; color:var(--text-muted); display:block;">(${kb} KB • Question Photo)</span>
-          </div>
-        </div>` + (rawText ? `<div>${escapeHtml(rawText)}</div>` : `<div><em>Please solve this question step-by-step.</em></div>`);
-
-      promptText = `[STUDY QUESTION PHOTO: "${attachedFile.name}"]\nPlease examine this question photo carefully. Provide the final answer clearly upfront, followed by a step-by-step mathematical/scientific derivation, formulas used, and common exam traps.\n\nUser Question/Note: ${rawText || 'Solve this step-by-step'}`;
+      attachedMeta = {
+        isImage: true,
+        name: attachedFile.name,
+        size: attachedFile.size,
+        sizeKb: kb,
+        previewUrl: attachedFile.previewUrl || attachedFile.dataUrl,
+        dataUrl: attachedFile.dataUrl
+      };
+      plainUserText = rawText || 'Please solve this question step-by-step.';
+      promptText = `[STUDY QUESTION PHOTO: "${attachedFile.name}"]\nPlease examine this question photo carefully. Provide the final answer clearly upfront, followed by a step-by-step mathematical/scientific derivation, formulas used, and common exam traps.\n\nUser Question/Note: ${plainUserText}`;
     } else {
       const docType = attachedFile.isPdf ? `PDF Notes (${attachedFile.pages || 1} pages)` : 'Study Document';
-      displayHtml = `<div class="user-attached-file-pill">📄 <strong>${escapeHtml(attachedFile.name)}</strong> <span>(${kb} KB • ${docType})</span></div>` + (rawText ? `<div>${escapeHtml(rawText)}</div>` : `<div><em>Please analyze and summarize this uploaded study material.</em></div>`);
-
-      promptText = `[DOCUMENT / STUDY MATERIAL ANALYSIS: "${attachedFile.name}"]\nType: ${docType}\nExtracted Content:\n${attachedFile.text}\n\n[USER INSTRUCTION / QUESTION]:\n${rawText || 'Summarize the core syllabus concepts, derive key formulas, provide active recall questions, and highlight common exam traps.'}`;
+      attachedMeta = { isImage: false, name: attachedFile.name, sizeKb: kb, docType };
+      plainUserText = rawText || `Summarize and explain ${attachedFile.name}`;
+      promptText = `[DOCUMENT / STUDY MATERIAL ANALYSIS: "${attachedFile.name}"]\nType: ${docType}\nExtracted Content:\n${attachedFile.text}\n\n[USER INSTRUCTION / QUESTION]:\n${plainUserText}`;
     }
 
     // Reset attachment state
     attachedFile = null;
     if (fileAttachmentBadge) fileAttachmentBadge.classList.add('hidden');
+    document.getElementById('fileQuickActions')?.classList.add('hidden');
     if (fileBadgeThumb) {
       fileBadgeThumb.src = '';
       fileBadgeThumb.classList.add('hidden');
@@ -2558,21 +3201,46 @@ chatForm.addEventListener('submit', async (e) => {
     }
     if (fileBadgeStatus) fileBadgeStatus.textContent = '';
     if (chatFileInput) chatFileInput.value = '';
-  } else {
-    displayHtml = rawText;
   }
 
-  incrementDailyDoubts();
-
   const currentThread = getOrCreateActiveThread();
+  if (window._editingUserRow) {
+    const editRow = window._editingUserRow;
+    window._editingUserRow = null;
+    const allUserRows = Array.from(messagesContainer.querySelectorAll('.message-row.user'));
+    const userOrdinal = allUserRows.indexOf(editRow);
+    // Remove DOM nodes starting at editRow onward
+    let cursor = editRow;
+    while (cursor) {
+      const next = cursor.nextElementSibling;
+      cursor.remove();
+      cursor = next;
+    }
+    // Trim saved thread & session history back to before that user turn
+    if (userOrdinal >= 0 && Array.isArray(currentThread.messages)) {
+      let uSeen = -1;
+      let cutAt = currentThread.messages.length;
+      for (let i = 0; i < currentThread.messages.length; i++) {
+        if (currentThread.messages[i].role === 'user') {
+          uSeen++;
+          if (uSeen === userOrdinal) { cutAt = i; break; }
+        }
+      }
+      currentThread.messages = currentThread.messages.slice(0, cutAt);
+      chatSessionHistory = currentThread.messages.map(m => ({ role: m.role, content: m.content }));
+    }
+  }
+
   if (currentThread.title === 'New Chat') {
     const rawSubject = (rawText || (attachedImgData ? 'Question Photo' : 'Study Doubt')).replace(/[#*`_\[\]]/g, '').trim();
     currentThread.title = rawSubject.slice(0, 28) || 'Study Question';
   }
+  const userMsgIdx = currentThread.messages.length;
   currentThread.messages.push({
     role: 'user',
     content: promptText,
-    html: displayHtml,
+    plainText: plainUserText,
+    attachment: attachedMeta ? { ...attachedMeta, dataUrl: attachedMeta.isImage ? undefined : undefined } : null,
     timestamp: Date.now()
   });
   currentThread.updatedAt = Date.now();
@@ -2580,13 +3248,26 @@ chatForm.addEventListener('submit', async (e) => {
   renderRecentChatsList();
 
   userInput.value = '';
-  appendUserMessage(displayHtml);
+  if (userInput.style) userInput.style.height = 'auto';
+  appendUserMessage(plainUserText, attachedMeta, userMsgIdx);
   const { wrap, bubble } = createAssistantEntry();
   isGenerating = true;
   sendBtn.disabled = true;
 
   let fullReply = '';
   let googleQuery = rawText || 'study notes';
+  let streamedResearch = null;
+  let streamedBookMatch = null;
+  let streamedQuiz = null;
+  let streamedFlashcard = null;
+  let streamedChips = null;
+  let streamedPdfPack = null;
+  let streamedAudit = null;
+  let streamedArtifact = null;
+  let streamedSolutionCard = null;
+  let streamedImageCard = null;
+  let streamedVisualDiagramTopic = null;
+  let streamedVisualInteractiveTopic = null;
 
   let safetyUnlock = setTimeout(() => {
     if (isGenerating) {
@@ -2599,6 +3280,13 @@ chatForm.addEventListener('submit', async (e) => {
     const controller = new AbortController();
     const connectTimeoutId = setTimeout(() => controller.abort(), 40000);
 
+    const userContext = {
+      name: (localStorage.getItem('synapse_student_name') || authCurrentUser?.name || '').trim(),
+      studentClass: (localStorage.getItem('synapse_student_class') || '').trim(),
+      targetSubject: (localStorage.getItem('synapse_student_subject') || '').trim(),
+      studyHours: (localStorage.getItem('synapse_student_hours') || '').trim()
+    };
+
     const res = await fetch('/api/chat-stream', {
       method: 'POST',
       headers: {
@@ -2609,7 +3297,9 @@ chatForm.addEventListener('submit', async (e) => {
       body: JSON.stringify({
         message: promptText,
         image: attachedImgData,
-        history: chatSessionHistory.slice(-8)
+        history: chatSessionHistory.slice(-10),
+        userContext,
+        useResearch: false
       }),
       signal: controller.signal
     });
@@ -2639,6 +3329,15 @@ chatForm.addEventListener('submit', async (e) => {
           if (cleanLine.startsWith('data: ')) {
             try {
               const data = JSON.parse(cleanLine.substring(6));
+              if (data.agentStep && !fullReply) {
+                bubble.innerHTML = `<div class="agent-thinking-pill"><span class="thinking-shimmer-dot"></span><span>${escapeHtml(data.agentStep)}</span></div>`;
+              }
+              if (data.research) {
+                streamedResearch = data.research;
+              }
+              if (data.bookMatch) {
+                streamedBookMatch = data.bookMatch;
+              }
               if (data.token) {
                 if (safetyUnlock) {
                   clearTimeout(safetyUnlock);
@@ -2646,31 +3345,89 @@ chatForm.addEventListener('submit', async (e) => {
                 }
                 fullReply += data.token;
                 bubble.innerHTML = formatMarkdown(fullReply);
+                if (streamedResearch) prependResearchCard(bubble, streamedResearch);
                 messagesContainer.scrollTop = messagesContainer.scrollHeight;
               }
+              if (data.quiz) streamedQuiz = data.quiz;
+              if (data.flashcard) streamedFlashcard = data.flashcard;
+              if (data.chips) streamedChips = data.chips;
+              if (data.pdfPack) streamedPdfPack = data.pdfPack;
+              if (data.readinessAudit) streamedAudit = data.readinessAudit;
+              if (data.liveArtifact) streamedArtifact = data.liveArtifact;
+              if (data.solutionCard) streamedSolutionCard = data.solutionCard;
+              if (data.imageCard) streamedImageCard = data.imageCard;
+              if (data.visualDiagramTopic) streamedVisualDiagramTopic = data.visualDiagramTopic;
+              if (data.visualInteractiveTopic) streamedVisualInteractiveTopic = data.visualInteractiveTopic;
               if (data.googleQuery) googleQuery = data.googleQuery;
               if (data.isReminder) playAlertChime();
-              if (data.refreshReminders) fetchReminders();
-              if (data.refreshTasks) {
+              if (Array.isArray(data.newTasks) && data.newTasks.length) {
+                for (const nt of data.newTasks) {
+                  if (!tasks.some(t => t.id === nt.id)) tasks.push(nt);
+                }
+                localStorage.setItem('synapse_tasks', JSON.stringify(tasks));
+                renderTasks();
+                updateDailyMissionHud();
+              } else if (data.refreshTasks) {
                 fetchTasks();
                 updateDailyMissionHud();
               }
-              if (data.refreshNotes) fetchNotes();
-              if (data.refreshRoutine) fetchRoutines();
+              if (Array.isArray(data.newNotes) && data.newNotes.length) {
+                for (const nn of data.newNotes) {
+                  if (!notes.some(n => n.id === nn.id)) notes.unshift(nn);
+                }
+                localStorage.setItem('synapse_notes', JSON.stringify(notes));
+                renderNotes();
+              } else if (data.refreshNotes) {
+                fetchNotes();
+              }
+              if (Array.isArray(data.newRoutines) && data.newRoutines.length) {
+                for (const nr of data.newRoutines) {
+                  if (!routines.some(r => r.id === nr.id)) routines.push(nr);
+                }
+                localStorage.setItem('nova_routines', JSON.stringify(routines));
+                renderRoutines();
+                updateCurrentActiveRoutine();
+              } else if (data.refreshRoutine) {
+                fetchRoutines();
+              }
               if (data.triggerUrgeDefeated) handleDefeatUrge();
               if (data.triggerFocus) {
                 setTimerDuration(data.triggerFocus.duration);
                 if (!isPomodoroRunning && pomodoroStartBtn) {
                   pomodoroStartBtn.click();
                 }
-                showToast(`⏱️ ${data.triggerFocus.duration}m Focus Timer started! Anti-cheat lock active.`, 'info', '⏱️');
+                showToast(`⏱️ ${data.triggerFocus.duration}m Focus Timer started!`, 'info', '⏱️');
               }
               if (data.done) {
                 streamFinished = true;
                 chatSessionHistory.push({ role: 'user', content: promptText });
                 chatSessionHistory.push({ role: 'assistant', content: fullReply });
+                if (streamedResearch) try { prependResearchCard(bubble, streamedResearch); } catch (e) {}
+                if (streamedBookMatch && typeof appendBookMatchCard === 'function') try { appendBookMatchCard(bubble, streamedBookMatch); } catch (e) {}
+                if (streamedSolutionCard && typeof appendSolutionNotebookCard === 'function') try { appendSolutionNotebookCard(bubble, streamedSolutionCard); } catch (e) {}
+                if (streamedImageCard && typeof appendGeneratedImageCard === 'function') try { appendGeneratedImageCard(bubble, streamedImageCard); } catch (e) {}
+                if (streamedAudit && typeof appendReadinessAuditCard === 'function') try { appendReadinessAuditCard(bubble, streamedAudit); } catch (e) {}
+                if (streamedPdfPack && typeof appendPdfPackCard === 'function') try { appendPdfPackCard(bubble, streamedPdfPack); } catch (e) {}
+                if (streamedArtifact && typeof appendLiveArtifactCard === 'function') try { appendLiveArtifactCard(bubble, streamedArtifact); } catch (e) {}
+                if (!streamedArtifact && (streamedVisualInteractiveTopic || streamedVisualDiagramTopic)) {
+                  attachAutoVisualCard(bubble, streamedVisualInteractiveTopic || streamedVisualDiagramTopic, Boolean(streamedVisualInteractiveTopic));
+                }
+                if (streamedQuiz) try { appendQuizCard(bubble, streamedQuiz); } catch (e) {}
+                if (streamedFlashcard) try { appendFlashcardCard(bubble, streamedFlashcard); } catch (e) {}
+                try { renderMermaidDiagrams(bubble); } catch (e) {}
                 try { appendActionDock(wrap, googleQuery, fullReply); } catch (e) {}
-                try { recordAssistantResponse(fullReply, googleQuery); } catch (e) {}
+                const resolvedChips = (streamedChips && streamedChips.length)
+                  ? streamedChips
+                  : buildFallbackChips(rawText || promptText, fullReply);
+                try { appendFollowUpChips(wrap, resolvedChips, rawText || promptText, fullReply); } catch (e) {}
+                try {
+                  recordAssistantResponse(fullReply, googleQuery, {
+                    research: streamedResearch,
+                    quiz: streamedQuiz,
+                    flashcard: streamedFlashcard,
+                    chips: resolvedChips
+                  });
+                } catch (e) {}
 
                 // Generative UI: Live Interactive Timer Card
                 if (data.triggerFocus) {
@@ -2678,11 +3435,11 @@ chatForm.addEventListener('submit', async (e) => {
                   timerEmbed.className = 'chat-embedded-card timer-card-embed';
                   timerEmbed.innerHTML = `
                     <div class="embed-header">
-                      <span class="pulsing-clock">⏱️</span> <strong>${data.triggerFocus.duration}m Focus Timer Active & Running!</strong>
+                      <strong>${data.triggerFocus.duration}m Focus Timer Running</strong>
                     </div>
-                    <p class="embed-desc">Anti-distraction lock active. Keep studying here or view the big clock.</p>
+                    <p class="embed-desc">Anti-distraction lock active. Stay focused here or open the full clock.</p>
                     <div class="embed-action-row">
-                      <button type="button" class="btn-embed-action" onclick="switchTab('tab-focus')">Open Full Focus Clock ➔</button>
+                      <button type="button" class="btn-embed-action" onclick="switchTab('tab-focus')">Open Focus Clock →</button>
                     </div>
                   `;
                   bubble.appendChild(timerEmbed);
@@ -2694,15 +3451,15 @@ chatForm.addEventListener('submit', async (e) => {
                   taskEmbed.className = 'chat-embedded-card task-card-embed';
                   taskEmbed.innerHTML = `
                     <div class="embed-header">
-                      <span>✅</span> <strong>Checklist Updated!</strong>
+                      <strong>Added to Checklist</strong>
                     </div>
-                    <p class="embed-desc">Task is saved in your daily checklist.</p>
+                    <p class="embed-desc">Saved in your daily tasks.</p>
                     <div class="embed-action-row">
-                      <button type="button" class="btn-embed-action" onclick="switchTab('tab-tasks')">View Checklist ➔</button>
+                      <button type="button" class="btn-embed-action" onclick="switchTab('tab-tasks')">View Tasks →</button>
                     </div>
                   `;
                   bubble.appendChild(taskEmbed);
-                  showToast('✅ Study task added to your checklist!', 'success', '✅');
+                  showToast('Task added to your checklist', 'success', '✅');
                 }
 
                 // Generative UI: 1-Click Sync to Daily Flows if routine blocks detected
@@ -2712,11 +3469,11 @@ chatForm.addEventListener('submit', async (e) => {
                   routineEmbed.className = 'chat-embedded-card routine-card-embed';
                   routineEmbed.innerHTML = `
                     <div class="embed-header">
-                      <span>⚡</span> <strong>Interactive Study Routine Detected (${routineMatches.length} Blocks)</strong>
+                      <strong>Study Schedule Detected (${routineMatches.length} Blocks)</strong>
                     </div>
-                    <p class="embed-desc">Apply this entire schedule to your daily routine in one click!</p>
+                    <p class="embed-desc">Apply this schedule straight into your Daily Flows.</p>
                     <div class="embed-action-row">
-                      <button type="button" class="btn-embed-action btn-sync-routine-now">⚡ 1-Click Sync to Daily Flows</button>
+                      <button type="button" class="btn-embed-action btn-sync-routine-now">Sync to Daily Flows →</button>
                     </div>
                   `;
                   routineEmbed.querySelector('.btn-sync-routine-now')?.addEventListener('click', () => {
@@ -2737,7 +3494,9 @@ chatForm.addEventListener('submit', async (e) => {
       }
     }
 
-    try { reader.cancel(); } catch (e) {}
+    if (!streamFinished) {
+      try { reader.cancel(); } catch (e) {}
+    }
 
     if (!fullReply.trim()) {
       throw new Error('Empty stream response from server');
@@ -2746,20 +3505,35 @@ chatForm.addEventListener('submit', async (e) => {
     if (!chatSessionHistory.some(h => h.role === 'assistant' && h.content === fullReply)) {
       chatSessionHistory.push({ role: 'user', content: promptText });
       chatSessionHistory.push({ role: 'assistant', content: fullReply });
+      if (streamedResearch) try { prependResearchCard(bubble, streamedResearch); } catch (e) {}
+      if (streamedQuiz) try { appendQuizCard(bubble, streamedQuiz); } catch (e) {}
+      if (streamedFlashcard) try { appendFlashcardCard(bubble, streamedFlashcard); } catch (e) {}
+      try { renderMermaidDiagrams(bubble); } catch (e) {}
       try { appendActionDock(wrap, googleQuery, fullReply); } catch (e) {}
-      try { recordAssistantResponse(fullReply, googleQuery); } catch (e) {}
+      const resolvedChips = (streamedChips && streamedChips.length)
+        ? streamedChips
+        : buildFallbackChips(rawText || promptText, fullReply);
+      try { appendFollowUpChips(wrap, resolvedChips, rawText || promptText, fullReply); } catch (e) {}
+      try {
+        recordAssistantResponse(fullReply, googleQuery, {
+          research: streamedResearch,
+          quiz: streamedQuiz,
+          flashcard: streamedFlashcard,
+          chips: resolvedChips
+        });
+      } catch (e) {}
     }
   } catch (err) {
-    // Only use client-side offline engine if browser is ACTUALLY in 100% Airplane Mode / offline
-    if (!navigator.onLine && webLlmEngine) {
+    // True Offline Engine: On-device WebGPU LLM (if installed) + Local Knowledge Vault / Notes RAG
+    if (webLlmEngine) {
       try {
-        bubble.innerHTML = '<em>🧠 Generating offline response via WebGPU...</em>';
+        bubble.innerHTML = '<em>Thinking offline on your device...</em>';
         const isMathOffline = /(?:calculate|solve|derive|numerical|formula|velocity|acceleration|momentum|gravity|integral|derivative|code|function|algorithm|\d+\s*[-+*/^]\s*\d+)/i.test(promptText);
-        const dynamicOfflineTemp = isMathOffline ? 0.2 : 0.4;
+        const dynamicOfflineTemp = isMathOffline ? 0.25 : 0.65;
         const chunks = await webLlmEngine.chat.completions.create({
           messages: [
-            { role: 'system', content: 'You are Synapse AI, an elite study coach. Output complete, structured academic study notes with definitions, formulas, and step-by-step solved numericals.' },
-            ...chatSessionHistory.slice(-6).map(h => ({ role: h.role, content: h.content })),
+            { role: 'system', content: 'You are Synapse, a smart conversational study mentor. Talk naturally, explain clearly, and optionally include a [[QUIZ: Q | A | B | C | D | idx | Why]] or ```mermaid flowchart, and end with [[CHIPS: Next 1 | Next 2 | Next 3]].' },
+            ...chatSessionHistory.slice(-8).map(h => ({ role: h.role, content: h.content })),
             { role: 'user', content: promptText }
           ],
           stream: true,
@@ -2790,10 +3564,24 @@ chatForm.addEventListener('submit', async (e) => {
     }
 
     if (!fullReply.startsWith('⚠️')) {
+      const parsedTags = parseClientInteractiveTags(fullReply);
+      if (parsedTags.quiz) try { appendQuizCard(bubble, parsedTags.quiz); } catch (e) {}
+      if (parsedTags.flashcard) try { appendFlashcardCard(bubble, parsedTags.flashcard); } catch (e) {}
+      try { renderMermaidDiagrams(bubble); } catch (e) {}
       chatSessionHistory.push({ role: 'user', content: promptText });
       chatSessionHistory.push({ role: 'assistant', content: fullReply });
       try { appendActionDock(wrap, googleQuery, fullReply); } catch (e) {}
-      try { recordAssistantResponse(fullReply, googleQuery); } catch (e) {}
+      const resolvedOfflineChips = (parsedTags.chips && parsedTags.chips.length)
+        ? parsedTags.chips
+        : buildFallbackChips(rawText || promptText, fullReply);
+      try { appendFollowUpChips(wrap, resolvedOfflineChips, rawText || promptText, fullReply); } catch (e) {}
+      try {
+        recordAssistantResponse(fullReply, googleQuery, {
+          quiz: parsedTags.quiz,
+          flashcard: parsedTags.flashcard,
+          chips: resolvedOfflineChips
+        });
+      } catch (e) {}
     }
     setTimeout(() => {
       messagesContainer.scrollTop = messagesContainer.scrollHeight;
@@ -3056,102 +3844,164 @@ Ribosomes are complex ribonucleoprotein machines that read mRNA codons and assem
   }
 
   if (/photosynthesis/i.test(lower)) {
-    return `🌿 **Photosynthesis (Biological Energy Conversion):**
+    return `Plants convert sunlight, water, and CO₂ into glucose and oxygen inside chloroplasts.
 
-Photosynthesis is the biochemical process by which green plants, algae, and cyanobacteria convert light energy into chemical energy stored in glucose.
+\`6CO₂ + 6H₂O + Light → C₆H₁₂O₆ + 6O₂\`
 
-**Chemical Equation:**
-\`6CO₂ + 6H₂O + Light Energy → C₆H₁₂O₆ + 6O₂\`
+\`\`\`mermaid
+flowchart LR
+  A["Sunlight + Water (H2O)"] --> B["Thylakoid: Light Reaction"]
+  B -->|"O2 Released"| C["ATP & NADPH"]
+  C --> D["Stroma: Calvin Cycle (+ CO2)"]
+  D --> E["Glucose (C6H12O6)"]
+\`\`\`
 
-**The Two Stages:**
-1. **Light-Dependent Reactions (in Thylakoid membranes):** Chlorophyll absorbs photons, photolyzes H₂O to release O₂, and generates ATP and NADPH.
-2. **Calvin Cycle / Light-Independent (in Stroma):** Consumes ATP and NADPH to fix carbon dioxide into glucose molecules.`;
+[[FLASHCARD: Where do the two stages of photosynthesis happen? | Light Reaction in Thylakoid membranes; Calvin Cycle in the Stroma.]]
+[[CHIPS: Test me on Photosynthesis | Explain Calvin Cycle simply | Save to Notes]]`;
   }
 
   // Physics: Gravity & Relativity
   if (/(?:gravity|gravitation|gravitational|kepler|black\s+hole)\b/i.test(lower)) {
-    return `🌌 **Gravity & Orbital Mechanics (Physics Essentials):**
+    return `Every mass pulls on every other mass — Newton quantized it with distance squared, while Einstein explained it as curved spacetime.
 
-• **Newton's Universal Law of Gravitation:** \`F = G · (m₁ · m₂) / r²\` *(G ≈ 6.674 × 10⁻¹¹ N·m²/kg²)*.
-• **Einstein's General Relativity:** Gravity is not a mechanical force, but the geometrical curvature of 4D spacetime caused by mass and energy.
-• **Escape Velocity:** \`v_esc = √(2GM / r)\` (For Earth, ~11.2 km/s).`;
+• **Newton's Law:** \`F = G · (m₁ · m₂) / r²\` *(G ≈ 6.674 × 10⁻¹¹)*
+• **Escape Velocity:** \`v_esc = √(2GM / r)\` *(Earth: ~11.2 km/s)*
+
+[[FLASHCARD: Universal Gravitation Formula | F = G·m1·m2 / r² (force drops 4× if distance doubles)]]`;
   }
 
   // Physics: Thermodynamics
   if (/(?:thermodynamics|entropy|laws\s+of\s+heat)\b/i.test(lower)) {
-    return `🔥 **The Laws of Thermodynamics:**
+    return `Thermodynamics tracks how heat turns into work and why energy always spreads out:
 
-1. **1st Law (Conservation of Energy):** Energy cannot be created or destroyed: \`ΔU = Q - W\`.
-2. **2nd Law (Entropy):** The entropy of an isolated system always increases: \`ΔS_universe ≥ 0\`. Heat naturally flows from hotter to cooler bodies.
-3. **3rd Law (Absolute Zero):** As temperature approaches 0 K, system entropy approaches zero.`;
+1. **1st Law:** Energy stays conserved: \`ΔU = Q - W\`
+2. **2nd Law:** Disorder (entropy) in an isolated system only increases: \`ΔS ≥ 0\`
+3. **3rd Law:** At absolute zero (0 K), a pure crystal's entropy approaches zero.
+
+[[QUIZ: If 100 J of heat is added to a gas and it does 40 J of work, what is ΔU? | 40 J | 60 J | 140 J | -60 J | 1 | Using ΔU = Q - W = 100 - 40 = 60 J.]]`;
   }
 
   // Math: Calculus
   if (/(?:calculus|derivative|integral|differentiation|integration)\b/i.test(lower)) {
-    return `📐 **Calculus Essentials & Power Rules:**
+    return `Here are the core Calculus rules you'll use 90% of the time:
 
-• **Power Rule for Derivatives:** \`d/dx [xⁿ] = n · xⁿ⁻¹\`
-• **Product Rule:** \`d/dx [u · v] = u'v + uv'\`
-• **Quotient Rule:** \`d/dx [u / v] = (u'v - uv') / v²\`
-• **Chain Rule:** \`d/dx [f(g(x))] = f'(g(x)) · g'(x)\`
-• **Power Rule for Integrals:** \`∫ xⁿ dx = (xⁿ⁺¹) / (n + 1) + C\` *(n ≠ -1)*
-• **Log Integral:** \`∫ 1/x dx = ln|x| + C\``;
+• **Power Derivative:** \`d/dx [xⁿ] = n · xⁿ⁻¹\`
+• **Product Rule:** \`u'v + uv'\` · **Chain Rule:** \`f'(g(x)) · g'(x)\`
+• **Power Integral:** \`∫ xⁿ dx = xⁿ⁺¹ / (n + 1) + C\` *(n ≠ -1)*
+
+[[FLASHCARD: Derivative vs Integral of eˣ | Both equal eˣ (+ C for integral)!]]`;
   }
 
   if (/noun|grammar/i.test(lower)) {
-    return `📖 **Grammar: Noun Definition & Categories:**
-
-A **noun** is a word that represents a person, place, thing, or abstract idea.
-
-**Core Categories:**
-• **Proper Noun:** Specific name of a person or place (*Einstein, Tokyo, Synapse*).
-• **Common Noun:** General items (*book, student, desk*).
-• **Abstract Noun:** Concepts or states (*discipline, focus, energy*).
-• **Collective Noun:** Group of entities (*team, class, fleet*).`;
+    return `A **noun** names a person, place, thing, or idea — split into **Proper** (*Delhi*), **Common** (*book*), **Abstract** (*focus*), and **Collective** (*team*).`;
   }
 
   // Physics: Ohm's Law & Electricity
   if (/(?:ohm(?:'s)?\s+law|resistance|resistor|voltage|current\s+electricity|circuit|kirchhoff)\b/i.test(lower)) {
-    return `⚡ **Ohm's Law & Circuit Analysis (Physics Core):**\n\nOhm's Law states that at constant temperature, the current ($I$) flowing through a conductor is directly proportional to the potential difference ($V$) across its ends.\n\n**Fundamental Formulas:**\n• **Ohm's Equation:** \`V = I · R\` *(V in Volts, I in Amperes, R in Ohms $\\Omega$)*\n• **Electrical Power:** \`P = V · I = I²R = V² / R\` *(in Watts)*\n• **Series Resistance:** \`R_eq = R₁ + R₂ + R₃\` *(Current stays constant, voltage divides)*\n• **Parallel Resistance:** \`1 / R_eq = 1/R₁ + 1/R₂ + 1/R₃\` *(Voltage stays constant, current divides)*\n• **Kirchhoff's Current Law (KCL):** Total current entering a junction = Total current leaving ($\Sigma I = 0$, Conservation of Charge).`;
+    return `At constant temperature, current ($I$) rises linearly with voltage ($V$) and gets held back by resistance ($R$).
+
+• **Ohm's Law:** \`V = I · R\`  |  **Power:** \`P = V · I = I²R = V² / R\`
+• **Series:** \`R_eq = R₁ + R₂\`  |  **Parallel:** \`1/R_eq = 1/R₁ + 1/R₂\`
+
+\`\`\`mermaid
+flowchart LR
+  V["Voltage Source (V)"] -->|"Current I = V / R"| R["Resistor (R)"]
+  R -->|"Heat / Power = I²R"| G["Return Loop"]
+\`\`\`
+
+[[QUIZ: A 12V battery connects across a 4Ω resistor. How much current flows? | 2 A | 3 A | 16 A | 48 A | 1 | I = V / R = 12 / 4 = 3 A.]]`;
   }
 
   // Physics: Newton's Laws & Mechanics
   if (/(?:newton(?:'s)?\s+law|laws\s+of\s+motion|inertia|f\s*=\s*ma|action\s+reaction)\b/i.test(lower)) {
-    return `🎯 **Newton's Laws of Motion (Classical Mechanics):**\n\n1. **First Law (Law of Inertia):** An object remains at rest or in uniform motion along a straight line unless acted upon by an external net force.\n2. **Second Law (Fundamental Law of Dynamics):** The rate of change of momentum is proportional to the applied force: \`F_net = m · a\` *(or F = dp/dt)*.\n3. **Third Law (Action-Reaction):** For every action, there is an equal and opposite reaction: \`F_AB = -F_BA\`.\n\n⚠️ *Exam Trap: Action and reaction forces act on **two different bodies**, so they never cancel each other out!*`;
+    return `Newton's three laws explain almost all everyday motion:
+
+1. **Inertia:** Things keep doing what they're doing unless a net force pushes them.
+2. **Force = m·a:** Heavier objects need more force for the same acceleration.
+3. **Action–Reaction:** Forces always come in equal, opposite pairs on *different* objects.
+
+[[QUIZ: Why don't action and reaction forces cancel out? | One is always larger | They act on different bodies | Gravity removes one | Friction stops them | 1 | Action acts on body B while reaction acts on body A, so they never cancel.]]`;
   }
 
   // Physics: Kinematics (Equations of Motion)
   if (/(?:kinematic|equations?\s+of\s+motion|velocity|acceleration|projectile|speed\s+and\s+distance)\b/i.test(lower)) {
-    return `🚀 **Kinematics & Equations of Uniform Acceleration:**\n\nFor motion in a straight line with constant acceleration ($a$):\n• **Velocity-Time Relation:** \`v = u + a · t\`\n• **Position-Time Relation:** \`s = u · t + ½ · a · t²\`\n• **Velocity-Position Relation:** \`v² = u² + 2 · a · s\`\n• **Distance in n-th second:** \`s_n = u + ½ · a · (2n - 1)\`\n\n*Symbols: $u$ = initial velocity, $v$ = final velocity, $a$ = acceleration, $t$ = time, $s$ = displacement.*`;
+    return `For straight-line motion under constant acceleration ($a$):
+
+• \`v = u + at\`
+• \`s = ut + ½at²\`
+• \`v² = u² + 2as\`
+
+[[FLASHCARD: Which kinematics formula has NO time variable (t)? | v² = u² + 2as]]`;
   }
 
   // Chemistry: Periodic Table & Chemical Bonding
   if (/(?:periodic\s+table|chemical\s+bond|covalent|ionic\s+bond|electronegativity|atomic\s+number)\b/i.test(lower)) {
-    return `🧪 **Periodic Table & Chemical Bonding (Chemistry Core):**\n\n• **Modern Periodic Law (Moseley):** Properties of elements are periodic functions of their **atomic numbers ($Z$)**, not atomic mass.\n• **Ionic Bonding:** Transfer of electrons between a metal (low ionization energy) and non-metal (high electron affinity), held by electrostatic forces.\n• **Covalent Bonding:** Sharing of electron pairs between non-metals to achieve a stable octet (noble gas configuration).\n• **Electronegativity Trend:** Increases across a period (left to right ➔ Fluorine is the most electronegative element at 4.0), decreases down a group.`;
+    return `• **Modern Periodic Law:** Properties repeat by **atomic number (Z)**, not mass.
+• **Ionic Bond:** Metal transfers electrons to non-metal. **Covalent Bond:** Non-metals share electrons.
+• **Electronegativity:** Rises across a period left→right (Fluorine = 4.0 highest).`;
   }
 
   // Chemistry: Acids, Bases & pH
   if (/(?:acid|base|ph\s+scale|neutralization|titration|buffer)\b/i.test(lower)) {
-    return `⚗️ **Acids, Bases & The pH Scale:**\n\n• **Arrhenius Definition:** Acids release $H^+$ ions in water; Bases release $OH^-$ ions.\n• **pH Formula:** \`pH = -log₁₀[H⁺]\`  |  \`pH + pOH = 14\` (at 25°C)\n• **Scale:** $\\text{pH} < 7$ is Acidic (e.g. Gastric Juice $\\approx 1.5$), $\\text{pH} = 7$ is Neutral (Pure Water), $\\text{pH} > 7$ is Basic (e.g. Bleach $\\approx 12$).\n• **Neutralization Reaction:** \`Acid + Base → Salt + Water\` (e.g., \`HCl + NaOH → NaCl + H₂O\`).`;
+    return `• **pH Formula:** \`pH = -log₁₀[H⁺]\` and \`pH + pOH = 14\` (at 25°C).
+• \`pH < 7\` Acidic · \`pH = 7\` Neutral · \`pH > 7\` Basic.
+• **Neutralization:** \`Acid + Base → Salt + Water\``;
   }
 
   // Mathematics: Trigonometry
   if (/(?:trigonometr|sin|cos|tan|pythagor|hypotenuse)\b/i.test(lower)) {
-    return `📐 **Trigonometry Essentials & Core Identities:**\n\n• **Right Triangle Ratios (SOH CAH TOA):**\n  - \`sin θ = Opposite / Hypotenuse\`\n  - \`cos θ = Adjacent / Hypotenuse\`\n  - \`tan θ = Opposite / Adjacent\`\n\n• **Pythagorean Identities:**\n  - \`sin² θ + cos² θ = 1\`\n  - \`1 + tan² θ = sec² θ\`\n  - \`1 + cot² θ = cosec² θ\`\n\n• **Double Angle Formulas:**\n  - \`sin(2θ) = 2 · sin θ · cos θ\`\n  - \`cos(2θ) = cos² θ - sin² θ = 2cos² θ - 1 = 1 - 2sin² θ\``;
+    return `• **SOH CAH TOA:** \`sin θ = Opp/Hyp\`, \`cos θ = Adj/Hyp\`, \`tan θ = Opp/Adj\`
+• **Core Identity:** \`sin²θ + cos²θ = 1\`, \`1 + tan²θ = sec²θ\``;
   }
 
   // Mathematics: Quadratic Equations
   if (/(?:quadratic|roots\s+of\s+equation|discriminant|parabola)\b/i.test(lower)) {
-    return `📊 **Quadratic Equations & Roots:**\n\nStandard Form: \`a·x² + b·x + c = 0\` *(a ≠ 0)*\n\n• **Quadratic Formula:** \`x = (-b ± √(b² - 4ac)) / (2a)\`\n• **Discriminant ($D = b² - 4ac$):**\n  - If $D > 0$: Two distinct real roots.\n  - If $D = 0$: Two equal real roots ($x = -b / 2a$).\n  - If $D < 0$: Two complex conjugate roots (no real roots).\n• **Vieta's Formulas:** Sum of roots $\\alpha + \\beta = -b/a$, Product of roots $\\alpha \\cdot \\beta = c/a$.`;
+    return `For \`ax² + bx + c = 0\`:
+• **Roots:** \`x = (-b ± √(b² - 4ac)) / 2a\`
+• **Discriminant ($D = b² - 4ac$):** $D > 0$ (2 real), $D = 0$ (1 repeated), $D < 0$ (complex).`;
   }
 
-  // Student Motivation / Exam Fear / Padhai me mann nahi lag rha
+  // Student Motivation / Exam Fear
   if (/(?:padh(?:ne|ai)?\s+(?:me\s+)?(?:mann?\s+)?(?:nhi|nahi)\s+lag|demotivat|lazy|distract|kal\s+exam|dar\s+lag\s+rha|procrastinat)\b/i.test(lower)) {
-    return `🔥 **Dost, ek gehri saans lo. Suno dhyan se:**\n\nAbhi jo feel ho raha hai (overwhelm, boredom, distraction), woh har topper ko hota hai. Fark sirf itna hai ki topper **feeling ke bharose nahi baithta, action leta hai**.\n\n**3 Rules Right Now (Next 25 Minutes):**\n1. **5-Minute Rule:** Yeh mat socho ki 5 ghante padhna hai. Sirf 5 minute ke liye kitaab kholo aur sirf 1 page padho. Momentum khud banega.\n2. **Phone Digital Disconnect:** Phone ko airplane mode par daal kar dusre kamre me rakh do.\n3. **Timer On:** Niche **⏱️ 25m Timer** par tap karo. Ek 25m session complete karte hi dimag automatic focus zone me chala jayega.\n\nTum kar sakte ho bhai. Shuru karo abhi! 🚀`;
+    return `Take a breath — every single student hits this wall. Don't wait for motivation; start tiny:
+
+1. Open your notebook for just **5 minutes** and read one easy page.
+2. Put your phone out of reach.
+3. Want me to lock in a **25-minute focus sprint** right now?
+[[CHIPS: Start 25m focus timer | Give me an easy quiz | Show my pending tasks]]`;
   }
 
-  // Comprehensive Smart Structured Analysis Fallback for ANY Academic Query
-  return `💡 **Synapse Study Coach (On-Device Analysis): "${text}"**\n\n### 🧠 1. Core Concept & First Principles\nTo master **"${text}"** effectively, break it down from first principles rather than blind memorization:\n• **Core Thesis:** Identify the primary law, mechanism, or definition behind this topic.\n• **Feynman Simplification:** Explain this concept aloud in 2 plain sentences without checking notes or using complex jargon.\n\n### ⚡ 2. Step-by-Step Study Framework\n• **Step 1 (Isolate Variables):** What are the governing equations, cause-and-effect relationships, or chronological facts?\n• **Step 2 (Exam Traps):** Look out for tricky negative signs, unit conversions (e.g. cm to meters, grams to kg), or common edge cases.\n• **Step 3 (Immediate Application):** Solve 2 practice numericals or write a 5-line summary immediately.\n\n### 🎯 3. Active Recall Challenge\n1. Can you write down the 3 most important points of **"${text}"** from memory right now?\n2. What question from this chapter is most likely to appear on your upcoming exam?\n\n*💡 Tip: Tap **⏱️ 25m Timer** below to start an uninterrupted deep focus sprint on this topic!*`;
+  // Search Saved Personal Notes + Offline STEM Knowledge Vault (True Offline RAG!)
+  const queryWords = lower.split(/\W+/).filter(w => w.length >= 3);
+  if (Array.isArray(notes) && notes.length > 0 && queryWords.length > 0) {
+    const matchedNote = notes.find(n => {
+      const hay = `${n.title || ''} ${n.content || ''}`.toLowerCase();
+      return queryWords.some(w => hay.includes(w));
+    });
+    if (matchedNote) {
+      return `Found this in your saved notes (**${matchedNote.title || 'Note'}**):\n\n${(matchedNote.content || '').slice(0, 600)}\n\nWant to turn this into a quick test?`;
+    }
+  }
+
+  if (typeof vaultKnowledgeBase !== 'undefined' && Array.isArray(vaultKnowledgeBase) && queryWords.length > 0) {
+    const matchedVault = vaultKnowledgeBase.find(card => {
+      const hay = `${card.title} ${card.subtitle} ${card.summary} ${(card.keyPoints || []).join(' ')}`.toLowerCase();
+      return queryWords.some(w => hay.includes(w));
+    });
+    if (matchedVault) {
+      const bullets = (matchedVault.keyPoints || []).map(pt => `• ${pt}`).join('\n');
+      const cardTag = matchedVault.formula
+        ? `\n\n[[FLASHCARD: Key formula / takeaway for ${matchedVault.title} | ${matchedVault.formula}]]`
+        : '';
+      return `**${matchedVault.title}** — ${matchedVault.summary}\n\n${bullets}${cardTag}`;
+    }
+  }
+
+  // Clean, human offline fallback (when WebGPU isn't loaded & topic isn't in offline cache)
+  const isHinglish = /(?:kya|kaise|bhai|yaar|hai|ho|karo|batao)/i.test(lower);
+  return isHinglish
+    ? `Abhi aap 100% offline mode me ho aur "${text}" cloud ya offline brain me nahi mila. Agar aap chahein toh **AI Engine Settings** me on-device offline model download kar sakte hain, ya internet on karke **Web Research** se live facts + diagram le sakte hain.`
+    : `You're offline right now and "${text}" isn't in your local vault or saved notes yet. Reconnect for live AI + Web Research, or enable the on-device offline brain in **AI Engine Settings**.`;
 }
 
 // ========================================================
@@ -3185,419 +4035,12 @@ if ('Notification' in window && Notification.permission !== 'granted') {
   Notification.requestPermission();
 }
 
-// ========================================================
-// 12. SYNAPSE PRO & DAILY DOUBTS MONETIZATION ENGINE
-// ========================================================
-let isProLifetimeUnlocked = localStorage.getItem('synapse_pro_unlocked') === 'true' || localStorage.getItem('zenith_pro_unlocked') === 'true';
-
-const doubtQuotaBtn = document.getElementById('doubtQuotaBtn');
-const doubtQuotaText = document.getElementById('doubtQuotaText');
-const proPromoInput = document.getElementById('proPromoInput');
-const redeemPromoBtn = document.getElementById('redeemPromoBtn');
-
-function getDailyDoubtsStatus() {
-  const today = new Date().toISOString().slice(0, 10);
-  const savedDate = localStorage.getItem('synapse_doubts_date');
-  let count = parseInt(localStorage.getItem('synapse_doubts_used') || '0', 10);
-  if (savedDate !== today) {
-    count = 0;
-    localStorage.setItem('synapse_doubts_date', today);
-    localStorage.setItem('synapse_doubts_used', '0');
-  }
-  const isPro = isProLifetimeUnlocked;
-  return { today, count, max: 10, isPro, remaining: Math.max(0, 10 - count) };
+// Study XP helper (no billing / credits gate)
+function awardStudyReward({ xp = 0 } = {}) {
+  const curXp = Math.max(0, parseInt(localStorage.getItem('synapse_study_xp') || '0', 10));
+  localStorage.setItem('synapse_study_xp', String(curXp + (xp || 0)));
 }
-
-function incrementDailyDoubts() {
-  const status = getDailyDoubtsStatus();
-  if (status.isPro) return status;
-  const newCount = status.count + 1;
-  localStorage.setItem('synapse_doubts_used', newCount.toString());
-  updateDoubtQuotaUI();
-  return getDailyDoubtsStatus();
-}
-
-function updateDoubtQuotaUI() {
-  const status = getDailyDoubtsStatus();
-  if (doubtQuotaBtn && doubtQuotaText) {
-    if (status.isPro) {
-      doubtQuotaBtn.classList.add('pro-active');
-      doubtQuotaText.textContent = '👑 Pro VIP';
-      doubtQuotaBtn.title = 'Synapse Pro Member • Unlimited AI Doubts Active';
-    } else {
-      doubtQuotaBtn.classList.remove('pro-active');
-      doubtQuotaText.textContent = `⚡ ${status.remaining}/10 Doubts`;
-      doubtQuotaBtn.title = `${status.remaining} Free AI Doubts remaining today. Tap to upgrade Pro.`;
-    }
-  }
-}
-
-let selectedProPlanType = 'lifetime'; // 'monthly' | 'lifetime'
-
-function unlockPro(planType = 'lifetime', reason = 'VIP Activation') {
-  isProLifetimeUnlocked = true;
-  selectedProPlanType = planType;
-  localStorage.setItem('synapse_pro_unlocked', 'true');
-  localStorage.setItem('synapse_pro_plan', planType);
-  updateProUI();
-  playAlertChime();
-
-  const planName = planType === 'monthly' ? 'Monthly Pro (₹99)' : 'Lifetime VIP Pass ($1.99 / ₹249)';
-  showToast(`🎉 Synapse Pro Activated (${planName})! Unlimited Doubts, Offline Vault & Workflows unlocked!`, 'success', '👑', 5000);
-
-  if (window.confetti) {
-    try { window.confetti({ particleCount: 80, spread: 70, origin: { y: 0.6 } }); } catch (e) {}
-  }
-
-  const unlockedBanner = document.getElementById('proUnlockedBanner');
-  const activePlanLabel = document.getElementById('proActivePlanLabel');
-  if (unlockedBanner) unlockedBanner.classList.remove('hidden');
-  if (activePlanLabel) activePlanLabel.textContent = `${planName} Active`;
-
-  // Sync with server if online
-  fetch('/api/payment/verify', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ plan: planType, reason })
-  }).catch(() => {});
-
-  setTimeout(() => {
-    if (proModal) proModal.classList.add('hidden');
-  }, 1800);
-}
-
-function unlockProLifetime(reason = 'Promotional VIP Code') {
-  unlockPro('lifetime', reason);
-}
-
-function updateProUI() {
-  const isUnlocked = localStorage.getItem('synapse_pro_unlocked') === 'true' || isProLifetimeUnlocked;
-  const currentPlan = localStorage.getItem('synapse_pro_plan') || selectedProPlanType || 'lifetime';
-
-  if (isUnlocked) {
-    isProLifetimeUnlocked = true;
-    if (sidebarProBtn) {
-      sidebarProBtn.textContent = 'Active ✓';
-      sidebarProBtn.classList.add('active');
-    }
-    const sidebarBannerPrice = document.getElementById('sidebarProBannerPrice');
-    if (sidebarBannerPrice) {
-      sidebarBannerPrice.textContent = currentPlan === 'monthly' ? 'Monthly Pro Active ✓' : 'Lifetime VIP Active ✓';
-    }
-    if (openProModalBtn) {
-      openProModalBtn.innerHTML = '👑 Pro Active';
-      openProModalBtn.classList.add('active');
-    }
-    const topbarProTag = document.getElementById('topbarProTag');
-    if (topbarProTag) topbarProTag.classList.remove('hidden');
-
-    const profilePlanBadge = document.getElementById('profilePlanBadge');
-    const profilePlanLabel = document.getElementById('profilePlanLabel');
-    if (profilePlanBadge) profilePlanBadge.className = 'profile-plan-pill gold';
-    if (profilePlanLabel) profilePlanLabel.textContent = currentPlan === 'monthly' ? 'Synapse Pro (Monthly)' : 'Synapse Pro Lifetime VIP';
-  }
-  updateDoubtQuotaUI();
-}
-
-// Plan selection logic in Pro Modal
-const planMonthlyCard = document.getElementById('planMonthlyCard');
-const planLifetimeCard = document.getElementById('planLifetimeCard');
-const selectMonthlyBtn = document.getElementById('selectMonthlyBtn');
-const selectLifetimeBtn = document.getElementById('selectLifetimeBtn');
-
-function setProPlanSelection(type) {
-  selectedProPlanType = type;
-  if (type === 'monthly') {
-    planMonthlyCard?.classList.add('active');
-    planLifetimeCard?.classList.remove('active');
-  } else {
-    planLifetimeCard?.classList.add('active');
-    planMonthlyCard?.classList.remove('active');
-  }
-}
-
-planMonthlyCard?.addEventListener('click', () => setProPlanSelection('monthly'));
-planLifetimeCard?.addEventListener('click', () => setProPlanSelection('lifetime'));
-selectMonthlyBtn?.addEventListener('click', (e) => {
-  e.stopPropagation();
-  setProPlanSelection('monthly');
-  showToast('Monthly Plan selected: ₹99 / mo. Complete payment below to activate.', 'info', '⚡');
-});
-selectLifetimeBtn?.addEventListener('click', (e) => {
-  e.stopPropagation();
-  setProPlanSelection('lifetime');
-  showToast('Lifetime VIP Pass selected: ₹249 ($1.99). Complete payment below.', 'info', '👑');
-});
-
-// Checkout Tabs (UPI, Card, Promo)
-const chkTabs = document.querySelectorAll('.chk-tab');
-chkTabs.forEach((tab) => {
-  tab.addEventListener('click', () => {
-    chkTabs.forEach((t) => t.classList.remove('active'));
-    tab.classList.add('active');
-    const target = tab.dataset.tab;
-    const paneUpi = document.getElementById('paneUpi');
-    const paneCard = document.getElementById('paneCard');
-    const panePromo = document.getElementById('panePromo');
-    if (paneUpi) paneUpi.style.display = target === 'upi' ? 'block' : 'none';
-    if (paneCard) paneCard.style.display = target === 'card' ? 'block' : 'none';
-    if (panePromo) panePromo.style.display = target === 'promo' ? 'block' : 'none';
-  });
-});
-
-// Copy UPI ID Button
-const copyUpiIdBtn = document.getElementById('copyUpiIdBtn');
-copyUpiIdBtn?.addEventListener('click', () => {
-  const upiId = document.getElementById('upiIdText')?.innerText || 'synapse.study@upi';
-  navigator.clipboard.writeText(upiId).then(() => {
-    copyUpiIdBtn.textContent = '✓ Copied';
-    showToast('Official UPI ID copied to clipboard: ' + upiId, 'success', '📋');
-    setTimeout(() => { copyUpiIdBtn.textContent = '📋 Copy'; }, 2500);
-  });
-});
-
-// Verify UPI Payment Button
-const verifyUpiPaymentBtn = document.getElementById('verifyUpiPaymentBtn');
-const upiRefInput = document.getElementById('upiRefInput');
-verifyUpiPaymentBtn?.addEventListener('click', () => {
-  const ref = (upiRefInput?.value || '').trim();
-  if (!ref) {
-    showToast('Please enter your 12-digit UPI UTR reference number or TEST', 'warning', '⚠️');
-    return;
-  }
-  verifyUpiPaymentBtn.textContent = 'Verifying...';
-  verifyUpiPaymentBtn.disabled = true;
-
-  setTimeout(() => {
-    verifyUpiPaymentBtn.textContent = '✓ Payment Verified';
-    verifyUpiPaymentBtn.disabled = false;
-    unlockPro(selectedProPlanType, `UPI UTR: ${ref}`);
-  }, 900);
-});
-
-// Card Payment Button
-const processCardPaymentBtn = document.getElementById('processCardPaymentBtn');
-processCardPaymentBtn?.addEventListener('click', () => {
-  processCardPaymentBtn.textContent = 'Processing Secure Card Payment...';
-  processCardPaymentBtn.disabled = true;
-
-  setTimeout(() => {
-    processCardPaymentBtn.textContent = '✓ Payment Successful';
-    processCardPaymentBtn.disabled = false;
-    unlockPro(selectedProPlanType, 'Card Checkout');
-  }, 1100);
-});
-
-// Modal Open & Close Event Listeners
-openProModalBtn?.addEventListener('click', () => {
-  if (proModal) proModal.classList.remove('hidden');
-});
-
-sidebarProBtn?.addEventListener('click', () => {
-  if (proModal) proModal.classList.remove('hidden');
-});
-
-closeProModal?.addEventListener('click', () => {
-  if (proModal) proModal.classList.add('hidden');
-});
-
-activateProBtn?.addEventListener('click', () => {
-  unlockProLifetime('Free Test Pass');
-});
-
-redeemPromoBtn?.addEventListener('click', () => {
-  const code = (proPromoInput?.value || '').trim().toUpperCase();
-  if (!code) {
-    showToast('Please enter a promo code', 'warning', '⚠️');
-    return;
-  }
-  const validCodes = ['TOPPER100', 'SYNAPSEVIP', 'AJAY', 'PRO2026', 'STUDENT100', 'BOARDEXAM', 'LIFETIME'];
-  if (validCodes.includes(code)) {
-    unlockPro('lifetime', `VIP Code: ${code}`);
-  } else {
-    showToast('Invalid promo code. Try TOPPER100, SYNAPSEVIP, or AJAY', 'error', '❌');
-  }
-});
-
-proPromoInput?.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') {
-    e.preventDefault();
-    redeemPromoBtn?.click();
-  }
-});
-
-doubtQuotaBtn?.addEventListener('click', () => {
-  if (proModal) proModal.classList.remove('hidden');
-});
-
-// ========================================================
-// 13. SYNAPSE FLOWS & CUSTOM WORKFLOW ENGINE
-// ========================================================
-const defaultWorkflows = {
-  'exam-grind': {
-    name: '⚡ Competitive Exam Grind (6h Deep)',
-    badge: '⚡ Exam Grind (6h)',
-    schedule: [
-      { id: 'eg-1', time: '05:30 - 06:00 AM', title: '🌅 Wake Up, Hydration & Cold Splash', completed: false },
-      { id: 'eg-2', time: '06:00 - 08:30 AM', title: '📚 Deep Study Block 1: Hardest Topic / Problem Solving', completed: false },
-      { id: 'eg-3', time: '08:30 - 09:15 AM', title: '🍳 Nutritious Breakfast & Sunlight Walk', completed: false },
-      { id: 'eg-4', time: '09:15 - 11:45 AM', title: '⚡ Deep Study Block 2: Formulas & Active Recall Blurting', completed: false },
-      { id: 'eg-5', time: '11:45 - 01:00 PM', title: '🥗 Lunch & 20-min Power Nap / NSDR Reset', completed: false },
-      { id: 'eg-6', time: '01:00 - 03:00 PM', title: '📝 Timed Mock Test / Past Year Exam Questions', completed: false },
-      { id: 'eg-7', time: '03:30 - 05:30 PM', title: '🔍 Error Analysis & Weak Area Flashcard Drill', completed: false },
-      { id: 'eg-8', time: '06:00 - 07:00 PM', title: '🏃 Physical Exercise & Brain Oxygenation', completed: false },
-      { id: 'eg-9', time: '08:00 - 09:30 PM', title: '🧠 Spaced Repetition Review (Tomorrow Prep)', completed: false },
-      { id: 'eg-10', time: '10:00 PM', title: '🌙 Screens Off & Deep Sleep Recovery', completed: false }
-    ]
-  },
-  'monk-mode': {
-    name: '🧘 Monk Mode & Digital Detox',
-    badge: '🧘 Monk Mode Detox',
-    schedule: [
-      { id: 'mm-1', time: '06:00 - 06:30 AM', title: '🧘 Meditation, Silence & Dopamine Reset', completed: false },
-      { id: 'mm-2', time: '06:30 - 09:30 AM', title: '🔒 Monk Deep Work Sprint 1 (Zero Phone / Internet)', completed: false },
-      { id: 'mm-3', time: '09:30 - 10:30 AM', title: '🚶 Mindful Walk & Healthy Breakfast', completed: false },
-      { id: 'mm-4', time: '10:30 - 01:30 PM', title: '🔒 Monk Deep Work Sprint 2 (High Leverage Goal)', completed: false },
-      { id: 'mm-5', time: '01:30 - 03:00 PM', title: '🥗 Wholesome Meal & Physical Rest', completed: false },
-      { id: 'mm-6', time: '03:00 - 06:00 PM', title: '⚡ Skill Mastery & Analytical Practice', completed: false },
-      { id: 'mm-7', time: '06:00 - 07:30 PM', title: '🏋️ Intense Workout & Cold Shower', completed: false },
-      { id: 'mm-8', time: '08:00 - 09:30 PM', title: '📖 Offline Reading & Day Journaling', completed: false },
-      { id: 'mm-9', time: '10:00 PM', title: '💤 Lights Out (Sleep Sanctuary)', completed: false }
-    ]
-  },
-  'dev-focus': {
-    name: '💻 Developer & Problem Solving',
-    badge: '💻 Dev & Code Sprint',
-    schedule: [
-      { id: 'df-1', time: '07:30 - 08:00 AM', title: '☕ Coffee, System Check & Daily Top 3 Commitments', completed: false },
-      { id: 'df-2', time: '08:00 - 11:00 AM', title: '💻 Deep Architecture & Core Feature Coding Block', completed: false },
-      { id: 'df-3', time: '11:00 - 11:30 AM', title: '🚶 Standup, Stretch & Hydration Break', completed: false },
-      { id: 'df-4', time: '11:30 - 01:30 PM', title: '⚡ Bug Squash, Unit Tests & Code Refactoring', completed: false },
-      { id: 'df-5', time: '01:30 - 02:30 PM', title: '🥗 Lunch & Mind Clearing Walk', completed: false },
-      { id: 'df-6', time: '02:30 - 04:30 PM', title: '🧠 Algorithmic Practice & LeetCode/DSA Drill', completed: false },
-      { id: 'df-7', time: '04:45 - 06:30 PM', title: '🚀 Build Deployment, Git Commits & Documentation', completed: false },
-      { id: 'df-8', time: '07:30 - 09:00 PM', title: '📚 Reading Technical Papers / Tech Exploration', completed: false }
-    ]
-  },
-  'standard-daily': {
-    name: '🌅 Balanced Day & Habit Stacking',
-    badge: '🌅 Balanced Day',
-    schedule: [
-      { id: 'sd-1', time: '06:30 - 07:00 AM', title: '🌅 Morning Routine & Sunlight', completed: false },
-      { id: 'sd-2', time: '07:00 - 09:00 AM', title: '📚 Priority Study Block 1', completed: false },
-      { id: 'sd-3', time: '09:00 - 10:00 AM', title: '🍳 Breakfast & Break', completed: false },
-      { id: 'sd-4', time: '10:00 - 12:30 PM', title: '⚡ Focused Practice & Homework Block', completed: false },
-      { id: 'sd-5', time: '12:30 - 02:00 PM', title: '🥗 Lunch & Rest', completed: false },
-      { id: 'sd-6', time: '02:00 - 04:30 PM', title: '📖 Concept Revision & Notes Organization', completed: false },
-      { id: 'sd-7', time: '05:00 - 06:30 PM', title: '🏃 Exercise / Sports / Outdoor Time', completed: false },
-      { id: 'sd-8', time: '07:30 - 09:00 PM', title: '🎯 Evening Light Review & Tomorrow Planning', completed: false },
-      { id: 'sd-9', time: '10:00 PM', title: '🌙 Sleep', completed: false }
-    ]
-  }
-};
-
-let customWorkflows = JSON.parse(localStorage.getItem('synapse_custom_workflows') || localStorage.getItem('zenith_custom_workflows') || '{}');
-let activeWorkflowId = localStorage.getItem('synapse_active_wf') || localStorage.getItem('zenith_active_wf') || 'exam-grind';
-
-function getWorkflowById(id) {
-  return defaultWorkflows[id] || customWorkflows[id];
-}
-
-function renderWorkflowPills() {
-  if (!workflowPillsRow) return;
-  workflowPillsRow.innerHTML = '';
-
-  const allWfs = { ...defaultWorkflows, ...customWorkflows };
-  Object.keys(allWfs).forEach(id => {
-    const wf = allWfs[id];
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = `wf-pill ${id === activeWorkflowId ? 'active' : ''}`;
-    btn.dataset.wfid = id;
-    btn.textContent = wf.badge || wf.name;
-    btn.addEventListener('click', () => activateWorkflow(id));
-    workflowPillsRow.appendChild(btn);
-  });
-}
-
-function activateWorkflow(wfId) {
-  const wf = getWorkflowById(wfId);
-  if (!wf) return;
-
-  activeWorkflowId = wfId;
-  localStorage.setItem('synapse_active_wf', wfId);
-
-  const activeNameEl = document.getElementById('activeWorkflowName');
-  if (activeNameEl) {
-    activeNameEl.textContent = `Active: ${wf.name}`;
-  }
-
-  routines = wf.schedule.map(item => ({ ...item, completed: false }));
-  renderRoutines();
-  saveRoutines();
-  renderWorkflowPills();
-  updateCurrentActiveRoutine();
-}
-
-newWorkflowBtn?.addEventListener('click', () => {
-  if (workflowModal) workflowModal.classList.remove('hidden');
-});
-
-closeWorkflowModal?.addEventListener('click', () => {
-  if (workflowModal) workflowModal.classList.add('hidden');
-});
-
-cancelWorkflowModalBtn?.addEventListener('click', () => {
-  if (workflowModal) workflowModal.classList.add('hidden');
-});
-
-createWorkflowForm?.addEventListener('submit', (e) => {
-  e.preventDefault();
-  const name = newWfNameInput ? newWfNameInput.value.trim() : '';
-  const templateKey = newWfTemplateSelect ? newWfTemplateSelect.value : 'exam-grind';
-  if (!name) return;
-
-  const newId = 'custom-' + Date.now();
-  let baseSchedule = [];
-  if (templateKey !== 'blank' && defaultWorkflows[templateKey]) {
-    baseSchedule = defaultWorkflows[templateKey].schedule.map((s, idx) => ({
-      ...s,
-      id: `${newId}-${idx + 1}`,
-      completed: false
-    }));
-  } else {
-    baseSchedule = [
-      { id: `${newId}-1`, time: '08:00 - 10:00 AM', title: `${name} - Focus Block 1`, completed: false },
-      { id: `${newId}-2`, time: '10:30 - 12:30 PM', title: `${name} - Focus Block 2`, completed: false }
-    ];
-  }
-
-  customWorkflows[newId] = {
-    name: `⚡ ${name}`,
-    badge: `⚡ ${name}`,
-    schedule: baseSchedule
-  };
-
-  localStorage.setItem('synapse_custom_workflows', JSON.stringify(customWorkflows));
-  if (workflowModal) workflowModal.classList.add('hidden');
-  if (newWfNameInput) newWfNameInput.value = '';
-  activateWorkflow(newId);
-});
-
-exportWorkflowBtn?.addEventListener('click', () => {
-  const wf = getWorkflowById(activeWorkflowId);
-  if (!wf) return;
-
-  let text = `📅 Synapse OS Workflow: ${wf.name}\n\n`;
-  wf.schedule.forEach(b => {
-    text += `• ${b.time}: ${b.title}\n`;
-  });
-
-  navigator.clipboard.writeText(text).then(() => {
-    exportWorkflowBtn.textContent = 'Copied! ✓';
-    setTimeout(() => { exportWorkflowBtn.textContent = '📋 Copy Flow'; }, 2000);
-  });
-});
+window.awardStudyReward = awardStudyReward;
 
 // ========================================================
 // 14. OFFLINE BINAURAL FOCUS AUDIO SYNTHESIZER (Web Audio API)
@@ -4030,60 +4473,440 @@ const vaultKnowledgeBase = [
   }
 ];
 
-let activeVaultCategory = 'all';
+// Live Backend-Powered NCERT Books, Hindi Medium, Real Solutions, CBSE Papers & CS Hub
+function normalizeStudentClassLabel(raw) {
+  const m = String(raw || '').match(/\d+/);
+  const num = m ? Math.min(12, Math.max(1, parseInt(m[0], 10))) : 10;
+  return `Class ${num}`;
+}
 
-function renderVaultCards() {
-  if (!vaultCardsGrid) return;
+let activeVaultClass = normalizeStudentClassLabel(localStorage.getItem('synapse_student_class') || 'Class 10');
+let activeNcertHubMode = 'ncert-en'; // ncert-en | ncert-hi | ncert-sol | ncert-notes | cbse-papers | cs-github
+const vaultApiCache = new Map();
+let vaultRenderToken = 0;
 
-  const searchQuery = vaultSearchInput ? vaultSearchInput.value.toLowerCase().trim() : '';
+function getActiveClassNum() {
+  return String(activeVaultClass).replace(/[^0-9]/g, '') || '10';
+}
 
-  const filtered = vaultKnowledgeBase.filter(card => {
-    const matchesCat = activeVaultCategory === 'all' || card.category === activeVaultCategory;
-    if (!matchesCat) return false;
+function syncVaultClassControls(nextClass) {
+  activeVaultClass = normalizeStudentClassLabel(nextClass);
+  localStorage.setItem('synapse_student_class', activeVaultClass);
+  const dd = document.getElementById('vaultClassDropdown');
+  if (dd) dd.value = activeVaultClass;
+  if (typeof vaultCatPills !== 'undefined' && vaultCatPills) {
+    vaultCatPills.forEach(p => p.classList.toggle('active', p.dataset.vcat === activeVaultClass));
+  }
+}
 
-    if (!searchQuery) return true;
-    const hay = `${card.title} ${card.subtitle} ${card.summary} ${card.keyPoints.join(' ')} ${card.formula || ''}`.toLowerCase();
-    return hay.includes(searchQuery);
-  });
+function getActiveStudioOptions(extra = {}) {
+  return {
+    language: activeNcertHubMode === 'ncert-hi' || extra.language === 'hi' ? 'hi' : 'en',
+    mode: activeNcertHubMode === 'ncert-sol' ? 'solutions' : (activeNcertHubMode === 'cbse-papers' ? 'papers' : 'study'),
+    className: extra.className || activeVaultClass,
+    classNum: extra.classNum || getActiveClassNum(),
+    pdfFile: extra.pdfFile || '',
+    initialSubTab: extra.initialSubTab || (activeNcertHubMode === 'ncert-sol' ? 'solutions' : 'studio')
+  };
+}
 
-  const countBadge = document.getElementById('vaultAllCount');
-  if (countBadge) countBadge.textContent = vaultKnowledgeBase.length;
+window.openBackendNcertChapter = function (encodedPayload) {
+  try {
+    const p = JSON.parse(decodeURIComponent(encodedPayload));
+    if (typeof openMagicBook === 'function') {
+      openMagicBook(
+        p.bookTitle,
+        p.chapterTitle,
+        p.chapters || [],
+        p.pdfUrl || '',
+        getActiveStudioOptions({
+          language: p.language,
+          className: p.className,
+          classNum: p.classNum,
+          pdfFile: p.pdfFile,
+          initialSubTab: p.initialSubTab || (activeNcertHubMode === 'ncert-sol' ? 'solutions' : 'studio')
+        })
+      );
+    }
+  } catch (e) {}
+};
 
-  if (filtered.length === 0) {
-    vaultCardsGrid.innerHTML = `
-      <div class="empty-state" style="grid-column: 1 / -1; padding: 40px 20px;">
-        <span style="font-size: 2.2rem; display: block; margin-bottom: 10px;">🔍</span>
-        <strong>No knowledge cards match "${searchQuery}"</strong>
-        <p style="color: var(--text-muted); font-size: 0.88rem; margin-top: 6px;">Try searching for "Feynman", "Kinematics", "Python", "Calculus", or clear the search bar.</p>
+window.toggleExpandSubjectChapters = function (btn) {
+  const wrap = btn.closest('.vault-card')?.querySelector('.book-chapters-pills');
+  if (!wrap) return;
+  const expanded = wrap.classList.toggle('expanded');
+  wrap.querySelectorAll('.book-ch-extra').forEach(el => el.classList.toggle('hidden', !expanded));
+  const total = btn.dataset.total || '';
+  btn.textContent = expanded ? 'Show fewer chapters ▴' : `Show all ${total} chapters ▾`;
+};
+
+window.launchBookAction = function (encodedTitle, encodedUrl, mode, encodedChapters = '', lang = '') {
+  const title = decodeURIComponent(encodedTitle);
+  const url = decodeURIComponent(encodedUrl);
+  const chapters = encodedChapters ? JSON.parse(decodeURIComponent(encodedChapters)) : [];
+  if (mode === 'magic' || mode === 'chapter') {
+    const bookName = mode === 'chapter' ? (title.split(' - ')[0] || title) : title;
+    const chName = mode === 'chapter' ? (title.split(' - ').slice(1).join(' - ') || title) : (chapters[0]?.title || chapters[0] || title);
+    openMagicBook(bookName, chName, chapters, url, getActiveStudioOptions({ language: lang || 'en' }));
+    return;
+  }
+  switchTab('tab-chat');
+  if (!userInput || !chatForm) return;
+  if (mode === 'pyqs') {
+    userInput.value = `Find key CBSE ${activeVaultClass} PYQs from ${title}, solve 3 important questions step-by-step in clean exam-sheet format, and make a multi-page PDF booklet.`;
+  } else {
+    userInput.value = `Explain ${title} (${activeVaultClass}) cleanly with exam-writable definitions, formulas, and practice quiz.`;
+  }
+  chatForm.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+};
+
+async function fetchJsonCached(url) {
+  if (vaultApiCache.has(url)) return vaultApiCache.get(url);
+  const res = await fetch(url);
+  if (!res.ok) throw new Error('Request failed ' + res.status);
+  const data = await res.json();
+  vaultApiCache.set(url, data);
+  return data;
+}
+
+let activeSelectedBookSubject = null;
+
+window.slideShelfRow = function (rowId, dir) {
+  const track = document.getElementById(rowId);
+  if (!track) return;
+  track.scrollBy({ left: dir * 360, behavior: 'smooth' });
+};
+
+window.closeSelectedBookDetail = function () {
+  activeSelectedBookSubject = null;
+  renderVaultCards();
+};
+
+window.openBookSubjectDetail = function (encodedSub) {
+  try {
+    activeSelectedBookSubject = JSON.parse(decodeURIComponent(encodedSub));
+    renderSelectedBookChapters();
+  } catch {}
+};
+
+async function drawPdfCoverThumbnail(canvas, pdfUrl) {
+  if (!canvas || !pdfUrl || canvas.dataset.rendered) return;
+  canvas.dataset.rendered = '1';
+  try {
+    const pdfjs = await loadPdfJs();
+    const res = await fetch(pdfUrl);
+    if (!res.ok) return;
+    const doc = await pdfjs.getDocument({ data: await res.arrayBuffer() }).promise;
+    const page = await doc.getPage(1);
+    const vp = page.getViewport({ scale: 0.42 });
+    canvas.width = Math.floor(vp.width);
+    canvas.height = Math.floor(vp.height);
+    await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
+    canvas.classList.add('loaded');
+    canvas.closest('.shelf-book-cover')?.querySelector('.shelf-cover-fallback')?.classList.add('faded');
+  } catch {}
+}
+
+function hydrateVisibleCoverThumbnails(container) {
+  if (!container) return;
+  const canvases = [...container.querySelectorAll('canvas.book-cover-thumb[data-pdfurl]')];
+  let idx = 0;
+  const next = async () => {
+    while (idx < canvases.length) {
+      const c = canvases[idx++];
+      if (!document.body.contains(c)) return;
+      await drawPdfCoverThumbnail(c, c.dataset.pdfurl);
+    }
+  };
+  // Stagger 2 parallel workers so covers pop in smoothly without hogging bandwidth
+  next();
+  next();
+}
+
+function renderSelectedBookChapters() {
+  if (!vaultCardsGrid || !activeSelectedBookSubject) return;
+  const sub = activeSelectedBookSubject;
+  const chapters = sub.chapters || [];
+  const clsName = sub.className || activeVaultClass;
+  const clsNum = (clsName.match(/\d+/) || ['10'])[0];
+  const langCode = sub.langCode || 'en';
+  const color = sub.color || '#0f766e';
+
+  const listHtml = chapters.map((ch, idx) => {
+    const chTitle = typeof ch === 'string' ? ch : ch.title;
+    const pdfFile = typeof ch === 'string' ? '' : (ch.pdfFile || '');
+    const pdfUrl = typeof ch === 'string' ? '' : (ch.pdfUrl || '');
+    const readPayload = encodeURIComponent(JSON.stringify({
+      bookTitle: `${sub.subjectName} (${clsName})`,
+      chapterTitle: chTitle,
+      chapters,
+      className: clsName,
+      classNum: clsNum,
+      pdfFile,
+      pdfUrl,
+      language: langCode,
+      initialSubTab: sub.initialSubTab || (pdfUrl ? 'textbook' : 'solutions')
+    }));
+    return `
+      <div class="chapter-list-row">
+        <div class="chapter-row-left" onclick="openBackendNcertChapter('${readPayload}')">
+          <span class="chapter-num-dot">${idx + 1}</span>
+          <span class="chapter-row-title">${escapeHtml(chTitle)}</span>
+        </div>
+        <div class="chapter-row-actions">
+          <button type="button" class="btn-subtle btn-sm" onclick="openBackendNcertChapter('${readPayload}')">${pdfUrl ? 'Read' : 'Open'}</button>
+          ${pdfUrl ? `<button type="button" class="btn-subtle btn-sm" onclick="downloadChapterOffline(this, '${escapeHtml(pdfUrl)}')">Save</button>` : ''}
+        </div>
       </div>
     `;
+  }).join('');
+
+  vaultCardsGrid.innerHTML = `
+    <div class="book-detail-panel glass-panel">
+      <div class="book-detail-top">
+        <button type="button" class="btn-subtle btn-sm" onclick="closeSelectedBookDetail()">← Back</button>
+        <div class="book-detail-info">
+          <span class="vault-cat-badge" style="background:${color}1a; color:${color};">${escapeHtml(clsName)}</span>
+          <h3>${escapeHtml(sub.subjectName)}</h3>
+          <span>${chapters.length} Chapters</span>
+        </div>
+      </div>
+      <div class="chapters-clean-list">${listHtml}</div>
+    </div>
+  `;
+}
+
+async function renderVaultCards() {
+  if (!vaultCardsGrid) return;
+  if (activeSelectedBookSubject) {
+    renderSelectedBookChapters();
     return;
   }
 
-  vaultCardsGrid.innerHTML = filtered.map(card => `
-    <div class="vault-card glass-panel" data-id="${card.id}">
-      <div class="vault-card-header">
-        <span class="vault-cat-badge badge-${card.category}">${card.categoryLabel}</span>
-        <button type="button" class="btn-vault-mini" onclick="saveVaultCardToNotes('${encodeURIComponent(card.title)}', '${encodeURIComponent(card.summary)}', '${encodeURIComponent(card.keyPoints.join('\n'))}')" title="Save to Notes">📝 Save Note</button>
-      </div>
-      <h4 class="vault-card-title">${card.title}</h4>
-      <p class="vault-card-sub">${card.subtitle}</p>
-      
-      <div class="vault-card-body">
-        <p class="vault-summary-text">${card.summary}</p>
-        <ul class="vault-bullets">
-          ${card.keyPoints.map(pt => `<li>${pt}</li>`).join('')}
-        </ul>
-        ${card.formula ? `<div class="vault-formula-box"><code>${card.formula}</code></div>` : ''}
-      </div>
+  const myToken = ++vaultRenderToken;
+  const searchQuery = vaultSearchInput ? vaultSearchInput.value.trim() : '';
 
-      <div class="vault-card-actions">
-        <button type="button" class="btn-vault-ask" onclick="askCoachFromVault('${encodeURIComponent(card.title)}')">
-          🧠 Ask AI Coach About This
-        </button>
+  vaultCardsGrid.innerHTML = `<div class="empty-state" style="padding: 28px;"><span class="thinking-shimmer-dot"></span><span style="margin-left:8px;">Loading ${escapeHtml(activeVaultClass)}...</span></div>`;
+
+  try {
+    // 1. Offline Saved Chapters Tab
+    if (activeNcertHubMode === 'saved-offline') {
+      const offRes = await fetch('/api/ncert/offline-status').then(r => r.json()).catch(() => ({ cachedKeys: [] }));
+      if (myToken !== vaultRenderToken) return;
+      const keys = offRes.cachedKeys || [];
+      if (!keys.length) {
+        vaultCardsGrid.innerHTML = `<div class="empty-state glass-panel" style="padding:36px;">No chapters downloaded yet. Open any book and tap <strong>Save</strong> to read offline anytime.</div>`;
+        return;
+      }
+      vaultCardsGrid.innerHTML = `
+        <div class="book-detail-panel glass-panel">
+          <div class="book-detail-top">
+            <div class="book-detail-info">
+              <h3>Saved Offline Chapters (${keys.length})</h3>
+            </div>
+          </div>
+          <div class="chapters-clean-list">
+            ${keys.map((k, idx) => {
+              const parts = k.split('__');
+              const clsName = (parts[0] || 'Class_10').replace(/_/g, ' ');
+              const pdfFile = parts.slice(1).join('__');
+              const pdfUrl = `/api/ncert/pdf?className=${encodeURIComponent(clsName)}&pdf=${encodeURIComponent(pdfFile)}`;
+              const payload = encodeURIComponent(JSON.stringify({
+                bookTitle: `${clsName} Offline Book`,
+                chapterTitle: pdfFile.replace(/^ta\d+/, '').replace(/\.pdf$/i, ''),
+                chapters: [{ title: pdfFile.replace(/^ta\d+/, '').replace(/\.pdf$/i, ''), pdfFile, pdfUrl }],
+                className: clsName,
+                classNum: (clsName.match(/\d+/) || ['10'])[0],
+                pdfFile,
+                pdfUrl,
+                language: /Hindi/i.test(pdfFile) ? 'hi' : 'en',
+                initialSubTab: 'textbook'
+              }));
+              return `
+                <div class="chapter-list-row">
+                  <div class="chapter-row-left" onclick="openBackendNcertChapter('${payload}')">
+                    <span class="chapter-num-dot">${idx + 1}</span>
+                    <span class="chapter-row-title">${escapeHtml(clsName)} · ${escapeHtml(pdfFile.replace(/^ta\d+/, '').replace(/\.pdf$/i, ''))}</span>
+                  </div>
+                  <button type="button" class="btn-subtle btn-sm" onclick="openBackendNcertChapter('${payload}')">Read Offline</button>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    // 2. English / Hindi Books — Clean Horizontal Carousels with Real Cover Previews
+    if (activeNcertHubMode === 'ncert-en' || activeNcertHubMode === 'ncert-hi') {
+      const medium = activeNcertHubMode === 'ncert-hi' ? 'Hindi' : 'English';
+      const apiUrl = `/api/ncert/catalog?medium=${encodeURIComponent(medium)}&className=${encodeURIComponent(activeVaultClass)}${searchQuery ? `&q=${encodeURIComponent(searchQuery)}` : ''}`;
+      const data = await fetchJsonCached(apiUrl);
+      if (myToken !== vaultRenderToken) return;
+
+      const subjects = Array.isArray(data.subjects) ? data.subjects : [];
+      if (!subjects.length) {
+        vaultCardsGrid.innerHTML = `<div class="empty-state glass-panel" style="padding:36px;">No books found for "${escapeHtml(searchQuery || activeVaultClass)}".</div>`;
+        return;
+      }
+
+      const palette = ['#0f766e', '#2563eb', '#7c3aed', '#b45309', '#059669', '#dc2626'];
+      const buildBookTile = (sub, idx) => {
+        const color = palette[idx % palette.length];
+        const chapters = sub.chapters || [];
+        const clsName = sub.className || activeVaultClass;
+        const langCode = (sub.medium || medium).toLowerCase().startsWith('hi') ? 'hi' : 'en';
+        const firstPdf = chapters[0]?.pdfUrl || '';
+        const detailPayload = encodeURIComponent(JSON.stringify({
+          subjectName: sub.subjectName,
+          className: clsName,
+          langCode,
+          color,
+          chapters,
+          initialSubTab: sub.initialSubTab || (firstPdf ? 'textbook' : 'solutions')
+        }));
+
+        return `
+          <button type="button" class="shelf-book-card" onclick="openBookSubjectDetail('${detailPayload}')">
+            <div class="shelf-book-cover" style="background: linear-gradient(145deg, ${color}, ${color}cc);">
+              <canvas class="book-cover-thumb" data-pdfurl="${escapeHtml(firstPdf)}"></canvas>
+              <div class="shelf-cover-fallback">
+                <span class="scf-cls">${escapeHtml(clsName)}</span>
+                <strong class="scf-title">${escapeHtml(sub.subjectName)}</strong>
+              </div>
+              <span class="shelf-ch-pill">${chapters.length} Ch</span>
+            </div>
+            <div class="shelf-book-caption">
+              <strong>${escapeHtml(sub.subjectName)}</strong>
+              <span>${escapeHtml(clsName)}</span>
+            </div>
+          </button>
+        `;
+      };
+
+      const coreSubs = subjects.filter(s => !/english|hindi|हिंदी|sanskrit|literature|novel|workbook/i.test(s.subjectName));
+      const langSubs = subjects.filter(s => /english|hindi|हिंदी|sanskrit|literature|novel|workbook/i.test(s.subjectName));
+      const groups = [
+        coreSubs.length ? { id: 'shelfCoreRow', title: searchQuery ? 'Search Results' : `${activeVaultClass} Core Textbooks`, items: coreSubs } : null,
+        langSubs.length ? { id: 'shelfLangRow', title: 'Languages & Literature', items: langSubs } : null
+      ].filter(Boolean);
+
+      if (!groups.length) groups.push({ id: 'shelfAllRow', title: activeVaultClass, items: subjects });
+
+      vaultCardsGrid.innerHTML = groups.map((grp, gIdx) => `
+        <div class="shelf-row-block">
+          <div class="shelf-row-head">
+            <h4>${escapeHtml(grp.title)}</h4>
+            <div class="shelf-nav-arrows">
+              <button type="button" class="btn-shelf-arrow" onclick="slideShelfRow('${grp.id}', -1)" aria-label="Slide Left">‹</button>
+              <button type="button" class="btn-shelf-arrow" onclick="slideShelfRow('${grp.id}', 1)" aria-label="Slide Right">›</button>
+            </div>
+          </div>
+          <div class="shelf-slider-track" id="${grp.id}">
+            ${grp.items.map((sub, i) => buildBookTile(sub, gIdx * 3 + i)).join('')}
+          </div>
+        </div>
+      `).join('');
+
+      hydrateVisibleCoverThumbnails(vaultCardsGrid);
+      return;
+    }
+
+    // 3. Real Backend NCERT Solutions (Horizontal Subject Shelf -> Clean Chapter List)
+    if (activeNcertHubMode === 'ncert-sol') {
+      const clsNum = Math.min(12, Math.max(1, parseInt(getActiveClassNum(), 10) || 10));
+      const data = await fetchJsonCached(`/api/ncert/solutions?classNum=${clsNum}${searchQuery ? `&q=${encodeURIComponent(searchQuery)}` : ''}`);
+      if (myToken !== vaultRenderToken) return;
+      const subjects = data.subjects || [];
+      if (!subjects.length) {
+        vaultCardsGrid.innerHTML = `<div class="empty-state glass-panel" style="padding:36px;">No solutions found for Class ${clsNum}. Try another class or subject.</div>`;
+        return;
+      }
+
+      const bySub = new Map();
+      (data.items || []).forEach(item => {
+        if (!bySub.has(item.subject)) bySub.set(item.subject, []);
+        bySub.get(item.subject).push(item);
+      });
+
+      const palette = ['#0f766e', '#2563eb', '#7c3aed', '#059669', '#d97706'];
+      vaultCardsGrid.innerHTML = `
+        <div class="shelf-row-block">
+          <div class="shelf-row-head">
+            <h4>Class ${clsNum} NCERT Solutions</h4>
+            <div class="shelf-nav-arrows">
+              <button type="button" class="btn-shelf-arrow" onclick="slideShelfRow('shelfSolRow', -1)">‹</button>
+              <button type="button" class="btn-shelf-arrow" onclick="slideShelfRow('shelfSolRow', 1)">›</button>
+            </div>
+          </div>
+          <div class="shelf-slider-track" id="shelfSolRow">
+            ${subjects.map((sub, idx) => {
+              const color = palette[idx % palette.length];
+              const chNames = [...new Set((bySub.get(sub) || []).map(i => i.chapter))];
+              const detailPayload = encodeURIComponent(JSON.stringify({
+                subjectName: sub,
+                className: `Class ${clsNum}`,
+                langCode: /hindi/i.test(sub) ? 'hi' : 'en',
+                color,
+                chapters: chNames.length ? chNames.map(c => ({ title: c, pdfFile: '', pdfUrl: '' })) : [{ title: sub, pdfFile: '', pdfUrl: '' }],
+                initialSubTab: 'solutions'
+              }));
+              return `
+                <button type="button" class="shelf-book-card" onclick="openBookSubjectDetail('${detailPayload}')">
+                  <div class="shelf-book-cover" style="background: linear-gradient(145deg, ${color}, ${color}cc);">
+                    <div class="shelf-cover-fallback">
+                      <span class="scf-cls">Class ${clsNum}</span>
+                      <strong class="scf-title">${escapeHtml(sub)}</strong>
+                    </div>
+                    <span class="shelf-ch-pill">Solutions</span>
+                  </div>
+                  <div class="shelf-book-caption">
+                    <strong>${escapeHtml(sub)}</strong>
+                    <span>Solved Exercises</span>
+                  </div>
+                </button>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    // 4. Real Last-3-Years Question Papers (2025, 2024, 2023) per Subject
+    const clsNum = getActiveClassNum();
+    const data = await fetchJsonCached(`/api/ncert/cbse-papers?classNum=${clsNum}${searchQuery ? `&q=${encodeURIComponent(searchQuery)}` : ''}`);
+    if (myToken !== vaultRenderToken) return;
+    const subjects = data.subjects?.length ? data.subjects : ['Maths', 'Science', 'English', 'Social Science'];
+    const years = Array.isArray(data.years) && data.years.length ? data.years : ['2025', '2024', '2023'];
+    vaultCardsGrid.innerHTML = `
+      <div class="book-detail-panel glass-panel">
+        <div class="book-detail-top">
+          <div class="book-detail-info">
+            <h3>Class ${clsNum} Question Papers (Last 3 Years)</h3>
+            <span>Open complete section-wise papers &amp; marking solutions</span>
+          </div>
+        </div>
+        <div class="chapters-clean-list">
+          ${subjects.map((sub, i) => `
+            <div class="chapter-list-row">
+              <div class="chapter-row-left" onclick="openBoardPaperModal('${clsNum}', '${encodeURIComponent(sub)}', '${years[0]}')">
+                <span class="chapter-num-dot">${i + 1}</span>
+                <span class="chapter-row-title">${escapeHtml(sub)}</span>
+              </div>
+              <div class="chapter-row-actions">
+                ${years.map(yr => `<button type="button" class="btn-subtle btn-sm" onclick="openBoardPaperModal('${clsNum}', '${encodeURIComponent(sub)}', '${yr}')">${yr}</button>`).join('')}
+              </div>
+            </div>
+          `).join('')}
+        </div>
       </div>
-    </div>
-  `).join('');
+    `;
+  } catch (err) {
+    if (myToken !== vaultRenderToken) return;
+    vaultCardsGrid.innerHTML = `<div class="empty-state glass-panel" style="padding:30px;">Could not load library (${escapeHtml(err.message)}).</div>`;
+  }
 }
 
 window.askCoachFromVault = function(encodedTopic) {
@@ -4114,11 +4937,13 @@ window.saveVaultCardToNotes = async function(encodedTitle, encodedSummary, encod
   }
 };
 
+let vaultSearchTimer = null;
 vaultSearchInput?.addEventListener('input', (e) => {
   if (clearVaultSearchBtn) {
     clearVaultSearchBtn.classList.toggle('hidden', !e.target.value);
   }
-  renderVaultCards();
+  clearTimeout(vaultSearchTimer);
+  vaultSearchTimer = setTimeout(() => renderVaultCards(), 280);
 });
 
 clearVaultSearchBtn?.addEventListener('click', () => {
@@ -4129,19 +4954,237 @@ clearVaultSearchBtn?.addEventListener('click', () => {
 
 vaultCatPills.forEach(pill => {
   pill.addEventListener('click', () => {
-    vaultCatPills.forEach(p => p.classList.remove('active'));
-    pill.classList.add('active');
-    activeVaultCategory = pill.dataset.vcat || 'all';
+    syncVaultClassControls(pill.dataset.vcat || 'Class 10');
+    activeSelectedBookSubject = null;
     renderVaultCards();
   });
 });
 
-vaultAskCoachBtn?.addEventListener('click', () => {
-  switchTab('tab-chat');
-  if (userInput && chatForm) {
-    userInput.value = 'What are the top 3 cognitive study techniques from the Knowledge Vault to master my hardest exam subject?';
-    chatForm.dispatchEvent(new Event('submit'));
+document.getElementById('vaultClassDropdown')?.addEventListener('change', (e) => {
+  syncVaultClassControls(e.target.value || 'Class 10');
+  activeSelectedBookSubject = null;
+  renderVaultCards();
+});
+
+document.querySelectorAll('#ncertHubGrid .books-seg-btn').forEach(tile => {
+  tile.addEventListener('click', () => {
+    document.querySelectorAll('#ncertHubGrid .books-seg-btn').forEach(t => t.classList.remove('active'));
+    tile.classList.add('active');
+    activeNcertHubMode = tile.dataset.mode || 'ncert-en';
+    activeSelectedBookSubject = null;
+    renderVaultCards();
+  });
+});
+
+// Slide-Over Background Ask Coach Drawer (keeps Books & PDF Reader open behind)
+let activeBoardPaperState = { classNum: '10', subject: 'Maths', year: '2025', showAnswers: false, data: null };
+
+window.openBoardPaperModal = async function (classNum, encodedSubject, year = '2025') {
+  const subject = decodeURIComponent(encodedSubject || 'Maths');
+  const modal = document.getElementById('boardPaperModal');
+  const titleEl = document.getElementById('boardPaperTitle');
+  const bodyEl = document.getElementById('boardPaperBody');
+  const ansBtn = document.getElementById('bpToggleAnsBtn');
+  if (!modal || !bodyEl) return;
+
+  activeBoardPaperState = { classNum: String(classNum || '10'), subject, year: String(year || '2025'), showAnswers: false, data: null };
+  if (titleEl) titleEl.textContent = `Class ${activeBoardPaperState.classNum} ${subject}`;
+  if (ansBtn) ansBtn.textContent = 'Show Solutions';
+  document.querySelectorAll('#boardPaperYearTabs .studio-tab-btn').forEach(b => {
+    b.classList.toggle('active', b.dataset.year === activeBoardPaperState.year);
+  });
+
+  modal.classList.remove('hidden');
+  bodyEl.innerHTML = `<div class="magic-loading-state"><span class="thinking-shimmer-dot"></span><span>Loading ${escapeHtml(subject)} ${escapeHtml(activeBoardPaperState.year)} Question Paper...</span></div>`;
+
+  try {
+    const res = await fetch('/api/ncert/board-paper', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ classNum: activeBoardPaperState.classNum, subject, year: activeBoardPaperState.year })
+    });
+    const paper = await res.json();
+    activeBoardPaperState.data = paper;
+    renderBoardPaperBody();
+  } catch (err) {
+    bodyEl.innerHTML = `<div class="empty-state">Could not load paper right now (${escapeHtml(err.message)}).</div>`;
   }
+};
+
+function renderBoardPaperBody() {
+  const bodyEl = document.getElementById('boardPaperBody');
+  const p = activeBoardPaperState.data;
+  if (!bodyEl || !p) return;
+  const showAns = activeBoardPaperState.showAnswers;
+
+  const sectionsHtml = (p.sections || []).map(sec => `
+    <div class="bp-section-head">${escapeHtml(sec.name || 'Section')}</div>
+    ${(sec.questions || []).map(q => `
+      <div class="bp-q-card">
+        <div class="bp-q-top">
+          <span class="sol-nb-tag">${escapeHtml(q.qNo || 'Q')}</span>
+          <span class="vault-cat-badge">${escapeHtml(String(q.marks || 2))} Marks</span>
+        </div>
+        <p class="bp-q-text">${escapeHtml(cleanNotebookMath(q.question || ''))}</p>
+        ${q.solution ? `<div class="bp-ans-box ${showAns ? '' : 'hidden'}"><strong>Solution:</strong> ${escapeHtml(cleanNotebookMath(q.solution))}</div>` : ''}
+      </div>
+    `).join('')}
+  `).join('');
+
+  bodyEl.innerHTML = `
+    <div class="bp-header-card">
+      <strong>${escapeHtml(p.title || `${activeBoardPaperState.subject} ${activeBoardPaperState.year}`)}</strong>
+      <span>Time: ${escapeHtml(p.duration || '3 Hours')} · Max Marks: ${escapeHtml(String(p.maxMarks || 80))}</span>
+    </div>
+    ${sectionsHtml}
+  `;
+}
+
+document.getElementById('closeBoardPaperModal')?.addEventListener('click', () => {
+  document.getElementById('boardPaperModal')?.classList.add('hidden');
+});
+document.querySelectorAll('#boardPaperYearTabs .studio-tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const yr = btn.dataset.year || '2025';
+    openBoardPaperModal(activeBoardPaperState.classNum, encodeURIComponent(activeBoardPaperState.subject), yr);
+  });
+});
+document.getElementById('bpToggleAnsBtn')?.addEventListener('click', (e) => {
+  activeBoardPaperState.showAnswers = !activeBoardPaperState.showAnswers;
+  e.currentTarget.textContent = activeBoardPaperState.showAnswers ? 'Hide Solutions' : 'Show Solutions';
+  renderBoardPaperBody();
+});
+document.getElementById('bpPrintBtn')?.addEventListener('click', () => {
+  const p = activeBoardPaperState.data;
+  if (!p) return;
+  const win = window.open('', '_blank', 'width=860,height=920');
+  if (!win) { showToast('Allow popups to print/save PDF', 'warning'); return; }
+  const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${escapeHtml(p.title || 'Exam Paper')}</title>
+  <style>body{font-family:system-ui,sans-serif;padding:28px;max-width:780px;margin:auto;color:#111}h1{font-size:20px;margin-bottom:4px}.meta{color:#555;font-size:13px;border-bottom:2px solid #0f766e;padding-bottom:10px;margin-bottom:18px}h2{font-size:14px;color:#0f766e;margin-top:20px;text-transform:uppercase}.q{margin:12px 0;padding:10px 12px;border:1px solid #e5e7eb;border-radius:8px}.ans{margin-top:8px;padding-top:8px;border-top:1px dashed #cbd5e1;color:#1e293b;font-size:13px}@media print{button{display:none}}</style>
+  </head><body>
+  <button onclick="window.print()" style="float:right;padding:8px 14px;background:#0f766e;color:#fff;border:none;border-radius:8px;cursor:pointer;">Print / Save PDF</button>
+  <h1>${escapeHtml(p.title || 'CBSE Paper')}</h1>
+  <div class="meta">Time: ${escapeHtml(p.duration || '3 Hours')} · Max Marks: ${escapeHtml(String(p.maxMarks || 80))}</div>
+  ${(p.sections || []).map(s => `<h2>${escapeHtml(s.name)}</h2>${(s.questions || []).map(q => `<div class="q"><strong>${escapeHtml(q.qNo)} (${q.marks}M):</strong> ${escapeHtml(cleanNotebookMath(q.question || ''))}${activeBoardPaperState.showAnswers && q.solution ? `<div class="ans"><strong>Solution:</strong> ${escapeHtml(cleanNotebookMath(q.solution))}</div>` : ''}</div>`).join('')}`).join('')}
+  </body></html>`;
+  win.document.open(); win.document.write(html); win.document.close();
+});
+
+let activeBookCoachContext = { className: 'Class 10', bookTitle: '', chapterTitle: '', excerpt: '' };
+
+function openBooksCoachDrawer(contextObj = {}, autoQuestion = '') {
+  const drawer = document.getElementById('booksCoachDrawer');
+  const ctxLabel = document.getElementById('booksCoachContextLabel');
+  const inputEl = document.getElementById('booksCoachInput');
+  if (!drawer) return;
+
+  activeBookCoachContext = {
+    className: contextObj.className || activeVaultClass || 'Class 10',
+    bookTitle: contextObj.bookTitle || activeMagicBookState?.bookTitle || 'NCERT Books',
+    chapterTitle: contextObj.chapterTitle || activeMagicBookState?.chapterTitle || '',
+    excerpt: contextObj.excerpt || activeMagicBookState?.data?.pdfMeta?.textExcerpt || ''
+  };
+  if (ctxLabel) {
+    ctxLabel.textContent = activeBookCoachContext.chapterTitle
+      ? `${activeBookCoachContext.bookTitle} · ${activeBookCoachContext.chapterTitle}`
+      : `${activeBookCoachContext.className} · ${activeBookCoachContext.bookTitle}`;
+  }
+  drawer.classList.remove('hidden');
+  if (autoQuestion) {
+    sendBookDrawerQuestion(autoQuestion);
+  } else {
+    setTimeout(() => inputEl?.focus(), 60);
+  }
+}
+window.openBooksCoachDrawer = openBooksCoachDrawer;
+
+async function sendBookDrawerQuestion(qText) {
+  const msgsEl = document.getElementById('booksCoachMsgs');
+  if (!msgsEl || !qText.trim()) return;
+  msgsEl.querySelector('.bcd-empty')?.remove();
+
+  const uDiv = document.createElement('div');
+  uDiv.className = 'bcd-msg user';
+  uDiv.textContent = qText.trim();
+  msgsEl.appendChild(uDiv);
+
+  const aDiv = document.createElement('div');
+  aDiv.className = 'bcd-msg ai';
+  aDiv.innerHTML = '<span class="thinking-shimmer-dot"></span> Thinking...';
+  msgsEl.appendChild(aDiv);
+  msgsEl.scrollTop = msgsEl.scrollHeight;
+
+  const ctxPrefix = activeBookCoachContext.chapterTitle
+    ? `[STUDYING CHAPTER: ${activeBookCoachContext.chapterTitle} (${activeBookCoachContext.bookTitle}, ${activeBookCoachContext.className})]
+${activeBookCoachContext.excerpt ? `Chapter Reference:
+${activeBookCoachContext.excerpt.slice(0, 1800)}
+
+` : ''}Question: `
+    : `[${activeBookCoachContext.className} NCERT] `;
+
+  try {
+    const res = await fetch('/api/chat-stream', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-groq-key': ((localStorage.getItem('synapse_groq_key') || '').trim().startsWith('gsk_') ? (localStorage.getItem('synapse_groq_key') || '').trim() : '')
+      },
+      body: JSON.stringify({
+        message: ctxPrefix + qText.trim(),
+        userContext: { studentClass: activeBookCoachContext.className },
+        useResearch: false
+      })
+    });
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buf = '';
+    let reply = '';
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += decoder.decode(value, { stream: true });
+      const lines = buf.split('\n');
+      buf = lines.pop() || '';
+      for (const ln of lines) {
+        if (!ln.startsWith('data:')) continue;
+        try {
+          const ev = JSON.parse(ln.slice(5).trim());
+          if (ev.token) {
+            reply += ev.token;
+            aDiv.innerHTML = formatMarkdown(reply);
+            msgsEl.scrollTop = msgsEl.scrollHeight;
+          }
+          if (ev.fullText) {
+            reply = ev.fullText;
+            aDiv.innerHTML = formatMarkdown(reply);
+          }
+        } catch {}
+      }
+    }
+    if (!reply) aDiv.textContent = 'Ready — try asking a specific topic or numerical from this chapter.';
+  } catch (err) {
+    aDiv.textContent = 'Could not reach Coach right now.';
+  }
+}
+
+document.getElementById('closeBooksCoachDrawer')?.addEventListener('click', () => {
+  document.getElementById('booksCoachDrawer')?.classList.add('hidden');
+});
+document.getElementById('booksCoachForm')?.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const inp = document.getElementById('booksCoachInput');
+  const q = (inp?.value || '').trim();
+  if (!q) return;
+  inp.value = '';
+  sendBookDrawerQuestion(q);
+});
+
+vaultAskCoachBtn?.addEventListener('click', () => {
+  openBooksCoachDrawer({
+    className: activeVaultClass,
+    bookTitle: activeSelectedBookSubject?.subjectName || 'NCERT Books',
+    chapterTitle: ''
+  });
 });
 
 // ========================================================
@@ -4179,9 +5222,8 @@ function initStudentOnboarding() {
   if (!modal) return;
 
   const updateGreetingTitle = () => {
-    const savedName = localStorage.getItem('synapse_student_name');
-    if (savedName && heroGreeting) {
-      heroGreeting.textContent = `Hey ${savedName}, kya padhna hai aaj? 🚀`;
+    if (typeof updateDailyHeroSnapshot === 'function') {
+      updateDailyHeroSnapshot();
     }
   };
   updateGreetingTitle();
@@ -4210,11 +5252,24 @@ function initStudentOnboarding() {
     openOnboarding();
   });
 
-  // Step 1 Selection Grid (Class)
+  const exactClassSel = document.getElementById('onboardExactClassSelect');
+  if (exactClassSel) {
+    exactClassSel.value = activeVaultClass;
+    exactClassSel.addEventListener('change', () => {
+      document.querySelectorAll('#onboardClassGrid .onboard-card-select').forEach(c => {
+        c.classList.toggle('active', c.dataset.class === exactClassSel.value);
+      });
+    });
+  }
+
+  // Step 1 Selection Grid (Stage cards synced with exact Class 1-12 dropdown)
   document.querySelectorAll('#onboardClassGrid .onboard-card-select').forEach(card => {
     card.addEventListener('click', () => {
       document.querySelectorAll('#onboardClassGrid .onboard-card-select').forEach(c => c.classList.remove('active'));
       card.classList.add('active');
+      if (exactClassSel && card.dataset.class) {
+        exactClassSel.value = normalizeStudentClassLabel(card.dataset.class);
+      }
     });
   });
 
@@ -4242,10 +5297,10 @@ function initStudentOnboarding() {
 
   // Finish Setup Handler (100% Real, Actionable & Working!)
   finishBtn?.addEventListener('click', async () => {
-    const enteredName = (nameInput?.value || '').trim() || 'Champ';
-    const selectedClass = document.querySelector('#onboardClassGrid .onboard-card-select.active')?.dataset.class || 'Class 10th Boards';
+    const enteredName = (nameInput?.value || '').trim() || 'Student';
+    const rawCls = exactClassSel?.value || document.querySelector('#onboardClassGrid .onboard-card-select.active')?.dataset.class || 'Class 10';
+    const selectedClass = normalizeStudentClassLabel(rawCls);
     const selectedSubject = document.querySelector('#onboardSubjectGrid .onboard-card-select.active')?.dataset.subject || 'Mathematics';
-    const selectedPain = document.querySelector('#onboardSubjectGrid .onboard-card-select.active')?.dataset.pain || 'Numericals & Formulas';
     const selectedHours = document.querySelector('#onboardGoalGrid .onboard-card-select.active')?.dataset.hours || '4 Hours / Day';
 
     localStorage.setItem('synapse_student_onboarded', 'true');
@@ -4254,15 +5309,18 @@ function initStudentOnboarding() {
     localStorage.setItem('synapse_student_subject', selectedSubject);
     localStorage.setItem('synapse_student_hours', selectedHours);
 
+    syncVaultClassControls(selectedClass);
+    activeSelectedBookSubject = null;
+    renderVaultCards();
+
     updateGreetingTitle();
     closeOnboarding();
     launchConfettiBurst();
 
-    // Automatically inject 3 real personalized study tasks into Tasks Checklist!
     const personalizedTasks = [
-      { text: `📐 ${selectedSubject}: Chapter 1 Step-by-Step Revision`, category: 'Study' },
-      { text: `⏱️ ${selectedHours} Goal: Complete 1 Strict Focus Pomodoro Session`, category: 'Discipline' },
-      { text: `📚 Review ${selectedSubject} formulas in Knowledge Vault`, category: 'Revision' }
+      { text: `${selectedSubject} (${selectedClass}): Chapter 1 Visual Revision`, category: 'Study' },
+      { text: `${selectedHours} Goal: Complete 1 Strict Focus Timer Session`, category: 'Discipline' },
+      { text: `Review ${selectedSubject} Notes & Solved Questions in Books`, category: 'Revision' }
     ];
 
     try {
@@ -4282,12 +5340,11 @@ function initStudentOnboarding() {
       renderTasks();
     }
 
-    // Ready for the student's study session (clean input, no auto-spam)
     createNewChatThread();
-    showToast(`🎉 Welcome ${enteredName}! Class ${selectedClass} setup ready.`, 'success', '🚀', 4000);
+    showToast(`Welcome ${enteredName}! ${selectedClass} Books & Visual Coach ready.`, 'success', '✅', 3600);
     if (userInput) {
       userInput.value = '';
-      userInput.placeholder = `Pucho ${selectedSubject} ka koi bhi doubt...`;
+      userInput.placeholder = `Ask a ${selectedSubject} (${selectedClass}) doubt, or tap Create to visualize...`;
     }
   });
 
@@ -4324,16 +5381,85 @@ function initHeroPromptChips() {
 
     if (prompt && userInput && chatForm) {
       userInput.value = prompt;
-      chatForm.dispatchEvent(new Event('submit'));
+      chatForm.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
     }
+  });
+}
+
+function initCreateToolsMenu() {
+  const btn = document.getElementById('createMenuBtn');
+  const menu = document.getElementById('createToolsMenu');
+  const topicInput = document.getElementById('createTopicInput');
+  if (!btn || !menu) return;
+
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const opening = menu.classList.toggle('hidden') === false;
+    if (opening && topicInput) {
+      if (!topicInput.value.trim() && userInput?.value.trim()) {
+        topicInput.value = userInput.value.trim();
+      }
+      setTimeout(() => topicInput.focus(), 40);
+    }
+  });
+
+  document.addEventListener('click', (e) => {
+    if (!menu.classList.contains('hidden') && !e.target.closest('.create-menu-wrap')) {
+      menu.classList.add('hidden');
+    }
+  });
+
+  const launchCreateMode = (mode, rawTopic) => {
+    const clean = String(rawTopic || '').trim();
+    const templates = {
+      interactive: clean
+        ? `Explain ${clean} (${activeVaultClass}) visually with an interactive step-by-step explorer and key points.`
+        : `Explain with an interactive visual explorer (${activeVaultClass}): `,
+      diagram: clean
+        ? `Explain ${clean} (${activeVaultClass}) with a labeled concept diagram and crisp exam notes.`
+        : `Explain with a labeled visual diagram (${activeVaultClass}): `,
+      flashcards: clean
+        ? `Create quick memory flashcards and key formulas for ${clean} (${activeVaultClass}).`
+        : `Create flashcards and formulas for: `,
+      quiz: clean
+        ? `Give me interactive practice quiz questions with full answers for ${clean} (${activeVaultClass}).`
+        : `Give me a practice quiz on: `
+    };
+    menu.classList.add('hidden');
+    if (userInput) {
+      userInput.value = templates[mode] || clean;
+      if (clean && chatForm) {
+        if (topicInput) topicInput.value = '';
+        chatForm.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+      } else {
+        userInput.focus();
+      }
+    }
+  };
+
+  menu.querySelectorAll('.create-opt-btn').forEach(opt => {
+    opt.addEventListener('click', () => {
+      const topic = (topicInput?.value || userInput?.value || '').trim();
+      if (!topic && topicInput) {
+        topicInput.focus();
+        topicInput.placeholder = 'Type a topic first (e.g. Photosynthesis)...';
+        return;
+      }
+      launchCreateMode(opt.dataset.create, topic);
+    });
+  });
+
+  menu.querySelectorAll('.create-quick-chip').forEach(chip => {
+    chip.addEventListener('click', () => {
+      launchCreateMode('interactive', chip.dataset.topic || chip.textContent.trim());
+    });
   });
 }
 
 initStudentOnboarding();
 initHeroPromptChips();
-
-updateProUI();
-renderWorkflowPills();
+initCreateToolsMenu();
+syncVaultClassControls(activeVaultClass);
 renderVaultCards();
 
 // Initial Boot (AI Coach is FIRST by default)
@@ -4358,8 +5484,6 @@ fetchDisciplineStats();
 fetchTasks();
 fetchNotes();
 fetchTimeAnalytics();
-fetchReminders();
-renderCalcTape();
 loadNetworkInfo();
 
 
@@ -4370,79 +5494,179 @@ loadNetworkInfo();
 // ========================================================
 const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition || null;
 const micBtn = document.getElementById('micBtn');
-const openVoiceLiveBtn = document.getElementById('openVoiceLiveBtn');
-const voiceLiveModal = document.getElementById('voiceLiveModal');
-const closeVoiceLiveBtn = document.getElementById('closeVoiceLiveBtn');
-const voiceOrbContainer = document.getElementById('voiceOrbContainer');
-const voiceSoundwaves = document.getElementById('voiceSoundwaves');
-const voiceStatusPill = document.getElementById('voiceStatusPill');
-const voiceTranscriptUser = document.getElementById('voiceTranscriptUser');
-const voiceTranscriptAi = document.getElementById('voiceTranscriptAi');
-const voiceMuteToggleBtn = document.getElementById('voiceMuteToggleBtn');
-const voiceMuteIcon = document.getElementById('voiceMuteIcon');
-const voiceMuteText = document.getElementById('voiceMuteText');
-const voiceInterruptBtn = document.getElementById('voiceInterruptBtn');
-const voiceExitBtn = document.getElementById('voiceExitBtn');
 
 let inputRecognizer = null;
-let liveRecognizer = null;
 let isInputRecording = false;
-let isLiveActive = false;
-let isLiveMuted = false;
-let isAiSpeaking = false;
 
-// 1. Quick Chat Input Mic (Tap to dictate & auto-send)
+// 1. Quick Chat Input Mic (Tap to record with Groq Whisper high-accuracy Hinglish/English transcription + SpeechRecognition live preview)
+let activeMediaRecorder = null;
+let activeMediaStream = null;
+let audioChunksBuffer = [];
+let whisperTranscriptReceived = false;
+
+async function blobToBase64DataUrl(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = reject;
+    reader.readAsDataURL(blob);
+  });
+}
+
+async function transcribeWithServerWhisper(audioBlob, mimeType = 'audio/webm') {
+  if (!navigator.onLine || !audioBlob || audioBlob.size < 1200) return '';
+  try {
+    const audioBase64 = await blobToBase64DataUrl(audioBlob);
+    const res = await fetch('/api/transcribe', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-groq-key': localStorage.getItem('synapse_groq_key') || ''
+      },
+      body: JSON.stringify({ audioBase64, mimeType })
+    });
+    if (!res.ok) return '';
+    const json = await res.json();
+    return (json.text || '').trim();
+  } catch {
+    return '';
+  }
+}
+
+function cleanupMicStream() {
+  if (activeMediaStream) {
+    activeMediaStream.getTracks().forEach(t => {
+      try { t.stop(); } catch {}
+    });
+    activeMediaStream = null;
+  }
+  activeMediaRecorder = null;
+}
+
 function initInputMic() {
-  if (!SpeechRec) {
+  const canRecordAudio = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && typeof MediaRecorder !== 'undefined');
+  if (!SpeechRec && !canRecordAudio) {
     if (micBtn) {
-      micBtn.title = 'Voice input not supported in this browser (Use Chrome/Edge/Safari)';
+      micBtn.title = 'Voice input not supported in this browser';
       micBtn.style.opacity = '0.5';
     }
     return;
   }
 
-  inputRecognizer = new SpeechRec();
-  inputRecognizer.continuous = false;
-  inputRecognizer.interimResults = true;
-  inputRecognizer.lang = 'en-IN'; // Excellent for Hinglish, Hindi, and English accents
+  let liveSpeechText = '';
 
-  inputRecognizer.onstart = () => {
+  if (SpeechRec) {
+    inputRecognizer = new SpeechRec();
+    inputRecognizer.continuous = true;
+    inputRecognizer.interimResults = true;
+    inputRecognizer.lang = 'en-IN';
+
+    inputRecognizer.onresult = (e) => {
+      const transcript = Array.from(e.results)
+        .map(r => r[0].transcript)
+        .join(' ')
+        .trim();
+      liveSpeechText = transcript;
+      if (userInput && transcript) userInput.value = transcript;
+    };
+
+    inputRecognizer.onerror = (e) => {
+      if (e.error !== 'aborted' && e.error !== 'no-speech') {
+        console.warn('Speech recognition notice:', e.error);
+      }
+      if (!activeMediaRecorder) stopInputMic();
+    };
+
+    inputRecognizer.onend = () => {
+      // Only auto-finish via SpeechRecognition when MediaRecorder isn't handling Whisper audio
+      if (!activeMediaRecorder && isInputRecording) {
+        stopInputMic();
+        if (userInput && userInput.value.trim() && chatForm) {
+          setTimeout(() => {
+            chatForm.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+          }, 250);
+        }
+      }
+    };
+  }
+
+  const isAndroidOrMobile = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
+
+  async function startDualMicRecording() {
+    liveSpeechText = '';
+    whisperTranscriptReceived = false;
     isInputRecording = true;
     micBtn?.classList.add('recording');
-    if (userInput) userInput.placeholder = '🎙️ Listening... speak now...';
-  };
+    if (userInput) userInput.placeholder = 'Listening... Tap mic again to send';
 
-  inputRecognizer.onresult = (e) => {
-    const transcript = Array.from(e.results)
-      .map(r => r[0].transcript)
-      .join('');
-    if (userInput) userInput.value = transcript;
-  };
-
-  inputRecognizer.onerror = (e) => {
-    console.warn('Speech recognition notice:', e.error);
-    stopInputMic();
-  };
-
-  inputRecognizer.onend = () => {
-    stopInputMic();
-    // Auto-send if text was recorded
-    if (userInput && userInput.value.trim() && chatForm) {
-      setTimeout(() => {
-        chatForm.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
-      }, 300);
+    // On Android Chrome, SpeechRecognition + getUserMedia conflict on hardware audio focus.
+    // Prefer MediaRecorder + Whisper on Android when online; use SpeechRecognition alone only on desktop or offline fallback.
+    if (inputRecognizer && (!isAndroidOrMobile || !canRecordAudio || !navigator.onLine)) {
+      try { inputRecognizer.start(); } catch {}
     }
-  };
+
+    if (canRecordAudio && navigator.onLine) {
+      try {
+        activeMediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const preferredMime = (typeof MediaRecorder.isTypeSupported === 'function' && MediaRecorder.isTypeSupported('audio/webm;codecs=opus'))
+          ? 'audio/webm;codecs=opus'
+          : ((typeof MediaRecorder.isTypeSupported === 'function' && MediaRecorder.isTypeSupported('audio/mp4')) ? 'audio/mp4' : '');
+        audioChunksBuffer = [];
+        activeMediaRecorder = preferredMime
+          ? new MediaRecorder(activeMediaStream, { mimeType: preferredMime })
+          : new MediaRecorder(activeMediaStream);
+        activeMediaRecorder.ondataavailable = (ev) => {
+          if (ev.data && ev.data.size > 0) audioChunksBuffer.push(ev.data);
+        };
+        activeMediaRecorder.onstop = async () => {
+          const mimeUsed = activeMediaRecorder?.mimeType || preferredMime || 'audio/webm';
+          const recordedBlob = new Blob(audioChunksBuffer, { type: mimeUsed });
+          cleanupMicStream();
+          stopInputMic();
+
+          if (recordedBlob.size >= 1200 && navigator.onLine) {
+            if (userInput && !liveSpeechText) userInput.placeholder = 'Transcribing voice...';
+            const whisperText = await transcribeWithServerWhisper(recordedBlob, mimeUsed);
+            if (whisperText) {
+              whisperTranscriptReceived = true;
+              if (userInput) userInput.value = whisperText;
+            }
+          }
+          if (userInput) userInput.placeholder = 'Ask a doubt, search a topic, or upload photo, PDF or audio...';
+          if (userInput && userInput.value.trim() && chatForm) {
+            setTimeout(() => {
+              chatForm.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+            }, 180);
+          }
+        };
+        activeMediaRecorder.start(250);
+      } catch (err) {
+        cleanupMicStream();
+        if (inputRecognizer) {
+          try { inputRecognizer.start(); } catch {}
+        } else {
+          stopInputMic();
+          showToast('Microphone permission denied or unavailable.', 'warning', '🎙️');
+        }
+      }
+    }
+  }
+
+  function stopDualMicRecording() {
+    try { inputRecognizer?.stop(); } catch {}
+    if (activeMediaRecorder && activeMediaRecorder.state !== 'inactive') {
+      try { activeMediaRecorder.stop(); } catch {}
+    } else {
+      cleanupMicStream();
+      stopInputMic();
+    }
+  }
 
   micBtn?.addEventListener('click', () => {
     if (isInputRecording) {
-      inputRecognizer.stop();
+      stopDualMicRecording();
     } else {
-      try {
-        inputRecognizer.start();
-      } catch (err) {
-        inputRecognizer.stop();
-      }
+      startDualMicRecording();
     }
   });
 }
@@ -4454,421 +5678,6 @@ function stopInputMic() {
 }
 
 initInputMic();
-
-// 2. Gemini Live Hands-Free Conversational Voice Loop
-function initGeminiLiveVoice() {
-  if (!SpeechRec) {
-    openVoiceLiveBtn?.addEventListener('click', () => {
-      showToast('Live voice requires Google Chrome, Microsoft Edge, or Safari.', 'warning', '🎙️');
-    });
-    return;
-  }
-
-  liveRecognizer = new SpeechRec();
-  liveRecognizer.continuous = false;
-  liveRecognizer.interimResults = true;
-  liveRecognizer.lang = 'en-IN';
-
-  function setLiveState(state, customText) {
-    voiceOrbContainer?.classList.remove('listening', 'speaking', 'thinking');
-    if (voiceSoundwaves) voiceSoundwaves.classList.add('hidden');
-
-    if (state === 'listening') {
-      voiceOrbContainer?.classList.add('listening');
-      if (voiceSoundwaves) voiceSoundwaves.classList.remove('hidden');
-      if (voiceStatusPill) voiceStatusPill.textContent = customText || 'Listening to you...';
-    } else if (state === 'thinking') {
-      voiceOrbContainer?.classList.add('thinking');
-      if (voiceStatusPill) voiceStatusPill.textContent = customText || 'Synapse Thinking...';
-    } else if (state === 'speaking') {
-      voiceOrbContainer?.classList.add('speaking');
-      if (voiceSoundwaves) voiceSoundwaves.classList.remove('hidden');
-      if (voiceStatusPill) voiceStatusPill.textContent = customText || 'Synapse Speaking...';
-    } else {
-      if (voiceStatusPill) voiceStatusPill.textContent = 'Session Paused';
-    }
-  }
-
-  liveRecognizer.onstart = () => {
-    setLiveState('listening');
-  };
-
-  let liveFinalTranscript = '';
-
-  liveRecognizer.onresult = (e) => {
-    let interim = '';
-    liveFinalTranscript = '';
-    for (let i = 0; i < e.results.length; ++i) {
-      if (e.results[i].isFinal) {
-        liveFinalTranscript += e.results[i][0].transcript;
-      } else {
-        interim += e.results[i][0].transcript;
-      }
-    }
-    const current = liveFinalTranscript || interim;
-    if (voiceTranscriptUser && current) {
-      voiceTranscriptUser.textContent = `"${current}"`;
-    }
-  };
-
-  liveRecognizer.onerror = (e) => {
-    if (e.error !== 'no-speech' && isLiveActive && !isLiveMuted && !isAiSpeaking) {
-      setTimeout(startLiveListening, 600);
-    }
-  };
-
-  liveRecognizer.onend = () => {
-    if (!isLiveActive || isLiveMuted) return;
-
-    if (liveFinalTranscript && liveFinalTranscript.trim()) {
-      handleLiveVoiceTurn(liveFinalTranscript.trim());
-      liveFinalTranscript = '';
-    } else if (!isAiSpeaking) {
-      // Keep listening in continuous loop
-      setTimeout(startLiveListening, 400);
-    }
-  };
-
-  function startLiveListening() {
-    if (!isLiveActive || isLiveMuted || isAiSpeaking) return;
-    try {
-      liveRecognizer.start();
-    } catch (e) {}
-  }
-
-  async function handleLiveVoiceTurn(userVoiceText) {
-    setLiveState('thinking');
-    if (voiceTranscriptAi) voiceTranscriptAi.textContent = 'Thinking...';
-
-    // Also populate chat in background so history is saved
-    appendUserMessage(userVoiceText);
-    const { wrap, bubble } = createAssistantEntry();
-
-    let aiFullReply = '';
-    try {
-      const res = await fetch('/api/chat-stream', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-gemini-key': localStorage.getItem('synapse_gemini_key') || '',
-          'x-groq-key': localStorage.getItem('synapse_groq_key') || ''
-        },
-        body: JSON.stringify({
-          message: userVoiceText,
-          history: chatSessionHistory.slice(-8)
-        })
-      });
-
-      if (!res.ok) throw new Error('Network response not ok');
-
-      const reader = res.body.getReader();
-      const decoder = new TextDecoder();
-
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        const chunk = decoder.decode(value);
-        for (const line of chunk.split('\n\n')) {
-          if (line.startsWith('data: ')) {
-            try {
-              const data = JSON.parse(line.substring(6));
-              if (data.token) {
-                aiFullReply += data.token;
-                bubble.innerHTML = formatMarkdown(aiFullReply);
-              }
-              if (data.triggerFocus) {
-                setTimerDuration(data.triggerFocus.duration);
-              }
-              if (data.refreshTasks) fetchTasks();
-              if (data.refreshRoutine) fetchRoutines();
-              if (data.triggerUrgeDefeated) handleDefeatUrge();
-            } catch {}
-          }
-        }
-      }
-
-      appendActionDock(wrap, userVoiceText, aiFullReply);
-      chatSessionHistory.push({ role: 'user', content: userVoiceText });
-      chatSessionHistory.push({ role: 'assistant', content: aiFullReply });
-    } catch (err) {
-      aiFullReply = getClientOfflineCoachReply(userVoiceText);
-      bubble.innerHTML = formatMarkdown(aiFullReply);
-      appendActionDock(wrap, userVoiceText, aiFullReply);
-    }
-
-    // Clean text for smooth voice playback (strip markdown symbols)
-    const cleanSpeech = aiFullReply
-      .replace(/\[\[?[\s\S]*?\]\]?/g, '')
-      .replace(/[*#`_~•-]/g, '')
-      .replace(/\s+/g, ' ')
-      .trim();
-
-    if (voiceTranscriptAi) {
-      voiceTranscriptAi.textContent = cleanSpeech.slice(0, 140) + (cleanSpeech.length > 140 ? '...' : '');
-    }
-
-    speakLiveAnswer(cleanSpeech);
-  }
-
-  function speakLiveAnswer(speechText) {
-    if (!('speechSynthesis' in window) || !isLiveActive) {
-      setTimeout(startLiveListening, 1000);
-      return;
-    }
-
-    window.speechSynthesis.cancel();
-    isAiSpeaking = true;
-    setLiveState('speaking');
-
-    const utter = new SpeechSynthesisUtterance(speechText);
-    utter.rate = 1.05; // Natural modern pace
-    utter.pitch = 1.0;
-
-    // Pick best natural voice available
-    const voices = window.speechSynthesis.getVoices();
-    const naturalVoice = voices.find(v => v.lang.startsWith('en-IN')) ||
-                         voices.find(v => v.lang.startsWith('en-GB')) ||
-                         voices.find(v => v.lang.startsWith('en-US')) ||
-                         voices[0];
-    if (naturalVoice) utter.voice = naturalVoice;
-
-    utter.onend = () => {
-      isAiSpeaking = false;
-      if (isLiveActive && !isLiveMuted) {
-        setLiveState('listening');
-        setTimeout(startLiveListening, 500); // Continuous loop!
-      }
-    };
-
-    utter.onerror = () => {
-      isAiSpeaking = false;
-      if (isLiveActive && !isLiveMuted) {
-        setLiveState('listening');
-        setTimeout(startLiveListening, 500);
-      }
-    };
-
-    window.speechSynthesis.speak(utter);
-  }
-
-  function stopAllSpeech() {
-    if ('speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-    }
-    isAiSpeaking = false;
-  }
-
-  // Open & Close Handlers
-  openVoiceLiveBtn?.addEventListener('click', () => {
-    isLiveActive = true;
-    isLiveMuted = false;
-    voiceLiveModal?.classList.remove('hidden');
-    if (voiceTranscriptUser) voiceTranscriptUser.textContent = 'Listening... speak naturally to Synapse.';
-    if (voiceTranscriptAi) voiceTranscriptAi.textContent = '';
-    startLiveListening();
-  });
-
-  function closeLiveSession() {
-    isLiveActive = false;
-    stopAllSpeech();
-    try { liveRecognizer.stop(); } catch (e) {}
-    voiceLiveModal?.classList.add('hidden');
-  }
-
-  closeVoiceLiveBtn?.addEventListener('click', closeLiveSession);
-  voiceExitBtn?.addEventListener('click', closeLiveSession);
-
-  // Interrupt button (cuts off AI voice immediately)
-  voiceInterruptBtn?.addEventListener('click', () => {
-    stopAllSpeech();
-    setLiveState('listening', 'Interrupted — Listening to you...');
-    setTimeout(startLiveListening, 300);
-  });
-
-  // Tap orb directly to interrupt or talk
-  voiceOrbContainer?.addEventListener('click', () => {
-    if (isAiSpeaking) {
-      stopAllSpeech();
-      setLiveState('listening', 'Interrupted — Listening to you...');
-      setTimeout(startLiveListening, 300);
-    } else if (isLiveMuted) {
-      isLiveMuted = false;
-      if (voiceMuteText) voiceMuteText.textContent = 'Mute';
-      startLiveListening();
-    }
-  });
-
-  // Mute / Unmute
-  voiceMuteToggleBtn?.addEventListener('click', () => {
-    isLiveMuted = !isLiveMuted;
-    if (isLiveMuted) {
-      try { liveRecognizer.stop(); } catch (e) {}
-      stopAllSpeech();
-      setLiveState('paused', 'Muted');
-      if (voiceMuteText) voiceMuteText.textContent = 'Unmute';
-    } else {
-      if (voiceMuteText) voiceMuteText.textContent = 'Mute';
-      startLiveListening();
-    }
-  });
-}
-
-initGeminiLiveVoice();
-
-// ========================================================
-// AI ENGINE ARCHITECTURE & PROVIDER SWITCHER (CLOUD / LOCAL)
-// ========================================================
-let serverEngineStatus = { hasGroq: false, hasGemini: false, isOllamaRunning: false, isVercel: false };
-
-async function updateEngineStatusBadge() {
-  const engineDot = document.getElementById('engineDot');
-  const engineBadgeText = document.getElementById('engineBadgeText');
-  const engineActiveDot = document.getElementById('engineActiveDot');
-  const engineActiveName = document.getElementById('engineActiveName');
-  const engineActiveDetail = document.getElementById('engineActiveDetail');
-
-  const userGemini = localStorage.getItem('synapse_gemini_key') || '';
-  const userGroq = localStorage.getItem('synapse_groq_key') || '';
-
-  try {
-    const res = await fetch('/api/engine-status');
-    if (res.ok) {
-      serverEngineStatus = await res.json();
-    }
-  } catch (e) {}
-
-  const isOnline = typeof navigator !== 'undefined' ? navigator.onLine : true;
-  let title = isOnline ? '⚡ Groq Cloud AI' : '📱 Offline AI';
-  let detail = isOnline ? 'Fast cloud intelligence via Groq Qwen 27B' : 'Offline on-device mode active';
-  let dot = isOnline ? '🟢' : '🟠';
-
-  if (isOnline) {
-    if (userGroq || serverEngineStatus.hasGroq) {
-      title = '✨ Synapse AI (Ultra-Fast)';
-      detail = 'Ultra-fast study intelligence active.';
-      dot = '🟢';
-    } else if (userGemini || serverEngineStatus.hasGemini) {
-      title = '🧠 Synapse AI (Gemini)';
-      detail = 'Google Gemini study intelligence active.';
-      dot = '🟢';
-    } else {
-      title = '✨ Synapse AI (Active & Free)';
-      detail = 'Conversational study coach ready — zero setup or API keys needed!';
-      dot = '🟢';
-    }
-  } else {
-    if (webLlmEngine) {
-      title = '🧠 WebGPU Offline AI (Active)';
-      detail = 'On-device neural brain active in 100% Airplane Mode.';
-      dot = '🟢';
-    } else {
-      title = '📱 Offline Study Coach';
-      detail = 'Built-in 0MB study buddy active with zero internet.';
-      dot = '🟠';
-    }
-  }
-
-  if (engineDot) {
-    engineDot.title = isOnline ? 'Online • ' + title : 'Offline Study Coach Active';
-    engineDot.className = 'synapse-live-dot ' + (isOnline ? 'online' : 'offline');
-    engineDot.textContent = '';
-  }
-  if (engineBadgeText) engineBadgeText.textContent = 'Synapse AI';
-  if (engineActiveDot) engineActiveDot.textContent = dot;
-  if (engineActiveName) engineActiveName.textContent = title;
-  if (engineActiveDetail) engineActiveDetail.textContent = detail;
-}
-
-// Live network status listener
-window.addEventListener('online', updateEngineStatusBadge);
-window.addEventListener('offline', updateEngineStatusBadge);
-
-function initAiEngineModal() {
-  const openBtn = document.getElementById('openAiEngineBtn');
-  const sidebarBtn = document.getElementById('sidebarAiEngineBtn');
-  const modal = document.getElementById('aiEngineModal');
-  const closeBtn = document.getElementById('closeAiEngineModal');
-  const cancelBtn = document.getElementById('cancelAiEngineModalBtn');
-
-  const openModal = () => {
-    updateEngineStatusBadge();
-    modal?.classList.remove('hidden');
-  };
-
-  const closeModal = () => modal?.classList.add('hidden');
-
-  openBtn?.addEventListener('click', openModal);
-  sidebarBtn?.addEventListener('click', () => {
-    toggleSidebar(false);
-    openModal();
-  });
-  closeBtn?.addEventListener('click', closeModal);
-  cancelBtn?.addEventListener('click', closeModal);
-
-  // Groq API Key Input Handler
-  const groqInput = document.getElementById('groqApiKeyInput');
-  const saveGroqBtn = document.getElementById('saveGroqKeyBtn');
-  const groqStatus = document.getElementById('groqKeyStatus');
-
-  if (groqInput) {
-    groqInput.value = localStorage.getItem('synapse_groq_key') || '';
-  }
-
-  saveGroqBtn?.addEventListener('click', () => {
-    const val = (groqInput?.value || '').trim();
-    if (val) {
-      localStorage.setItem('synapse_groq_key', val);
-      if (groqStatus) {
-        groqStatus.textContent = '✅ Groq Key Saved Successfully!';
-        groqStatus.style.display = 'block';
-      }
-      showToast('⚡ Groq API Key Saved! Ultra-fast 300+ tok/s active.', 'success', '🔑');
-    } else {
-      localStorage.removeItem('synapse_groq_key');
-      if (groqStatus) {
-        groqStatus.textContent = 'ℹ️ Key removed. Using Free Cloud AI.';
-        groqStatus.style.display = 'block';
-      }
-      showToast('Using Free Cloud AI Engine.', 'info', '✨');
-    }
-    updateEngineStatusBadge();
-  });
-
-  updateEngineStatusBadge();
-  checkWebGpuSupport();
-  autoRestoreWebLlmIfCached();
-
-  // WebLLM in-browser download
-  document.getElementById('downloadWebLlmBtn')?.addEventListener('click', initWebLlmDownload);
-
-  // Force PWA Update & Clear Stale Cache
-  document.getElementById('forcePwaUpdateBtn')?.addEventListener('click', async () => {
-    const btn = document.getElementById('forcePwaUpdateBtn');
-    if (btn) {
-      btn.disabled = true;
-      btn.textContent = '⏳ Updating...';
-    }
-    try {
-      if ('caches' in window) {
-        const keys = await caches.keys();
-        await Promise.all(keys.map(k => caches.delete(k)));
-      }
-      if ('serviceWorker' in navigator) {
-        const regs = await navigator.serviceWorker.getRegistrations();
-        for (const reg of regs) {
-          await reg.unregister();
-        }
-      }
-      setTimeout(() => {
-        window.location.reload(true);
-      }, 400);
-    } catch {
-      window.location.reload(true);
-    }
-  });
-}
-
-initAiEngineModal();
 
 // ========================================================
 // 1. CONFETTI CELEBRATION ENGINE (PURE CANVAS - ZERO DEPENDENCY)
@@ -5087,7 +5896,6 @@ async function autoRestoreWebLlmIfCached() {
         downloadBtn.textContent = '✅ Offline Brain Ready';
         downloadBtn.style.background = '#10b981';
       }
-      updateEngineStatusBadge();
     } catch (e) {
       console.warn('WebLLM auto-restore notice:', e);
     }
@@ -5153,7 +5961,6 @@ async function initWebLlmDownload() {
     if (progressText) progressText.textContent = 'Brain downloaded! You can now chat in 100% Airplane Mode.';
     launchConfettiBurst();
     showToast('🎉 Success! Offline Neural Brain ready. You can now chat in 100% Airplane Mode!', 'success', '🧠', 5000);
-    updateEngineStatusBadge();
   } catch (err) {
     console.warn('WebLLM init notice:', err);
     if (downloadBtn) {
@@ -5167,141 +5974,6 @@ async function initWebLlmDownload() {
     isWebLlmLoading = false;
   }
 }
-
-// ========================================================
-// 6. PRESENTATION SLIDES WALKTHROUGH CONTROLLER (PPTX STYLE)
-// ========================================================
-const presentationSlidesModal = document.getElementById('presentationSlidesModal');
-const closePresentationModal = document.getElementById('closePresentationModal');
-const presSlideTracker = document.getElementById('presSlideTracker');
-const presPrevBtn = document.getElementById('presPrevBtn');
-const presNextBtn = document.getElementById('presNextBtn');
-const presDots = document.querySelectorAll('.pres-dot');
-const presSlides = document.querySelectorAll('.pres-slide');
-const sidebarPresentationBtn = document.getElementById('sidebarPresentationBtn');
-const slideInstallPwaBtn = document.getElementById('slideInstallPwaBtn');
-const slideOpenAuthBtn = document.getElementById('slideOpenAuthBtn');
-const slideStartGuestBtn = document.getElementById('slideStartGuestBtn');
-
-let currentPresSlideIndex = 1;
-const TOTAL_PRES_SLIDES = 5;
-
-function showPresentationSlide(slideNum) {
-  if (slideNum < 1) slideNum = 1;
-  if (slideNum > TOTAL_PRES_SLIDES) slideNum = TOTAL_PRES_SLIDES;
-  currentPresSlideIndex = slideNum;
-
-  presSlides.forEach((slide) => {
-    const sNum = parseInt(slide.dataset.slide, 10);
-    slide.style.display = sNum === slideNum ? 'block' : 'none';
-  });
-
-  presDots.forEach((dot) => {
-    const dNum = parseInt(dot.dataset.dot, 10);
-    if (dNum === slideNum) {
-      dot.classList.add('active');
-    } else {
-      dot.classList.remove('active');
-    }
-  });
-
-  if (presSlideTracker) presSlideTracker.textContent = `Slide ${slideNum} of ${TOTAL_PRES_SLIDES}`;
-  if (presPrevBtn) presPrevBtn.disabled = slideNum === 1;
-  if (presNextBtn) {
-    presNextBtn.textContent = slideNum === TOTAL_PRES_SLIDES ? 'Get Started ✓' : 'Next Slide →';
-  }
-}
-
-presPrevBtn?.addEventListener('click', () => {
-  if (currentPresSlideIndex > 1) {
-    showPresentationSlide(currentPresSlideIndex - 1);
-  }
-});
-
-presNextBtn?.addEventListener('click', () => {
-  if (currentPresSlideIndex < TOTAL_PRES_SLIDES) {
-    showPresentationSlide(currentPresSlideIndex + 1);
-  } else {
-    localStorage.setItem('synapse_presentation_seen', 'true');
-    presentationSlidesModal?.classList.add('hidden');
-    // Open auth or start
-    if (authCurrentUser.isGuest && authModal) {
-      authModal.classList.remove('hidden');
-    }
-  }
-});
-
-presDots.forEach((dot) => {
-  dot.addEventListener('click', () => {
-    const target = parseInt(dot.dataset.dot, 10);
-    if (!isNaN(target)) showPresentationSlide(target);
-  });
-});
-
-closePresentationModal?.addEventListener('click', () => {
-  localStorage.setItem('synapse_presentation_seen', 'true');
-  presentationSlidesModal?.classList.add('hidden');
-});
-
-sidebarPresentationBtn?.addEventListener('click', () => {
-  showPresentationSlide(1);
-  presentationSlidesModal?.classList.remove('hidden');
-  if (window.innerWidth < 800) toggleSidebar(false);
-});
-
-slideOpenAuthBtn?.addEventListener('click', () => {
-  localStorage.setItem('synapse_presentation_seen', 'true');
-  presentationSlidesModal?.classList.add('hidden');
-  if (authModal) authModal.classList.remove('hidden');
-});
-
-slideStartGuestBtn?.addEventListener('click', () => {
-  localStorage.setItem('synapse_presentation_seen', 'true');
-  presentationSlidesModal?.classList.add('hidden');
-  showToast('Welcome to Synapse OS! Ready to study.', 'success', '🚀');
-});
-
-// PWA Install Button on Slide 4
-let deferredPwaPrompt = null;
-window.addEventListener('beforeinstallprompt', (e) => {
-  e.preventDefault();
-  deferredPwaPrompt = e;
-  if (slideInstallPwaBtn) {
-    slideInstallPwaBtn.textContent = '📲 Install App to Home Screen';
-  }
-});
-
-slideInstallPwaBtn?.addEventListener('click', async () => {
-  if (deferredPwaPrompt) {
-    deferredPwaPrompt.prompt();
-    const { outcome } = await deferredPwaPrompt.userChoice;
-    if (outcome === 'accepted') {
-      showToast('🎉 Synapse OS installed successfully!', 'success', '📲');
-      deferredPwaPrompt = null;
-    }
-  } else {
-    // Helpful guide for iOS & Chrome
-    const isIos = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
-    if (isIos) {
-      showToast('To install on iPhone/iPad: Tap the Share button below, then select "Add to Home Screen" 📲', 'info', 'ℹ️', 6000);
-    } else {
-      showToast('To install: In your browser menu (⋮), tap "Install App" or "Add to Home screen" 📲', 'info', 'ℹ️', 6000);
-    }
-  }
-});
-
-// Keyboard arrow navigation for presentation
-document.addEventListener('keydown', (e) => {
-  if (presentationSlidesModal && !presentationSlidesModal.classList.contains('hidden')) {
-    if (e.key === 'ArrowRight' || e.key === ' ') {
-      presNextBtn?.click();
-    } else if (e.key === 'ArrowLeft') {
-      presPrevBtn?.click();
-    } else if (e.key === 'Escape') {
-      closePresentationModal?.click();
-    }
-  }
-});
 
 // ========================================================
 // 7. STUDENT AUTHENTICATION & USER PROFILE CONTROLLER
@@ -5318,11 +5990,8 @@ const closeUserProfileModal = document.getElementById('closeUserProfileModal');
 const profileNameDisplay = document.getElementById('profileNameDisplay');
 const profileEmailDisplay = document.getElementById('profileEmailDisplay');
 const profileAvatarLarge = document.getElementById('profileAvatarLarge');
-const profileUpgradeProBtn = document.getElementById('profileUpgradeProBtn');
-const profileOpenPresentationBtn = document.getElementById('profileOpenPresentationBtn');
 const profileSignOutBtn = document.getElementById('profileSignOutBtn');
 
-const googleSignInBtn = document.getElementById('googleSignInBtn');
 const authEmailForm = document.getElementById('authEmailForm');
 const authNameField = document.getElementById('authNameField');
 const authNameInput = document.getElementById('authNameInput');
@@ -5358,11 +6027,14 @@ function updateAuthUI() {
   const displayEmail = isGuest ? 'Offline Device Storage' : authCurrentUser.email;
 
   if (topbarUserName) {
-    topbarUserName.textContent = isGuest ? 'Sign In' : displayName.split(' ')[0];
+    topbarUserName.textContent = isGuest ? 'Sign in' : displayName.split(' ')[0];
   }
   if (topbarUserAvatar) {
-    topbarUserAvatar.textContent = isGuest ? '👤' : displayAvatar;
+    topbarUserAvatar.innerHTML = isGuest
+      ? '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>'
+      : escapeHtml(displayName.charAt(0).toUpperCase());
   }
+  if (typeof updateDailyHeroSnapshot === 'function') updateDailyHeroSnapshot();
   if (profileNameDisplay) profileNameDisplay.textContent = displayName;
   if (profileEmailDisplay) profileEmailDisplay.textContent = displayEmail;
   if (profileAvatarLarge) profileAvatarLarge.textContent = displayAvatar;
@@ -5379,7 +6051,6 @@ function updateAuthUI() {
   if (pStatNotes) pStatNotes.textContent = (notes || []).length.toString();
   if (pStatTasks) pStatTasks.textContent = (tasks || []).filter(t => t.completed).length.toString();
 
-  updateProUI();
 }
 
 function saveAuthUser(userObj) {
@@ -5413,29 +6084,6 @@ sidebarAuthBtn?.addEventListener('click', () => {
 
 closeAuthModal?.addEventListener('click', () => authModal?.classList.add('hidden'));
 closeUserProfileModal?.addEventListener('click', () => userProfileModal?.classList.add('hidden'));
-
-// Google 1-Click Sign-In
-googleSignInBtn?.addEventListener('click', () => {
-  const googleUser = {
-    name: 'Ajay Kumar',
-    email: 'ajay.student@gmail.com',
-    avatar: '👨‍🎓',
-    isGuest: false,
-    provider: 'google'
-  };
-  saveAuthUser(googleUser);
-  authModal?.classList.add('hidden');
-  playAlertChime();
-  launchConfettiBurst();
-  showToast('🎉 Signed in with Google as Ajay Kumar!', 'success', '✅');
-
-  // Trigger setup wizard if not yet onboarded
-  if (!localStorage.getItem('synapse_student_onboarded')) {
-    setTimeout(() => {
-      document.getElementById('studentWelcomeModal')?.classList.remove('hidden');
-    }, 400);
-  }
-});
 
 // Email & Password Form Submit
 authEmailForm?.addEventListener('submit', (e) => {
@@ -5501,18 +6149,6 @@ authGuestBtn?.addEventListener('click', () => {
   }
 });
 
-// Profile Actions
-profileUpgradeProBtn?.addEventListener('click', () => {
-  userProfileModal?.classList.add('hidden');
-  proModal?.classList.remove('hidden');
-});
-
-profileOpenPresentationBtn?.addEventListener('click', () => {
-  userProfileModal?.classList.add('hidden');
-  showPresentationSlide(1);
-  presentationSlidesModal?.classList.remove('hidden');
-});
-
 const profileRetakeSetupBtn = document.getElementById('profileRetakeSetupBtn');
 profileRetakeSetupBtn?.addEventListener('click', () => {
   userProfileModal?.classList.add('hidden');
@@ -5532,19 +6168,1639 @@ profileSignOutBtn?.addEventListener('click', () => {
   showToast('Logged out. Switched to Guest Student mode.', 'info', '👋');
 });
 
-// First-time visitor auto onboarding presentation
+// First-time onboarding presentation stays manual (never auto-pops showcase clutter)
 function checkFirstTimeUser() {
-  const isDone = localStorage.getItem('synapse_onboarding_completed') || localStorage.getItem('synapse_student_onboarded');
-  if (!isDone) {
-    setTimeout(() => {
-      showPresentationSlide(1);
-      presentationSlidesModal?.classList.remove('hidden');
-    }, 500);
+  localStorage.setItem('synapse_onboarding_completed', 'true');
+}
+
+// Initialize Auth and first-time check on page load
+updateAuthUI();
+checkFirstTimeUser();
+
+// ========================================================
+// 9. AGENTIC CARDS: MULTI-PAGE PDF PACK, READINESS AUDIT, LIVE ARTIFACTS & AI BROWSER
+// ========================================================
+function buildPrintablePdfDocument(pdfPack) {
+  const title = escapeHtml(pdfPack?.title || 'Synapse Solved Study Pack');
+  const pages = Array.isArray(pdfPack?.pages) ? pdfPack.pages : [];
+  const pagesHtml = pages.map((p, idx) => `
+    <section class="pdf-page">
+      <div class="pdf-page-header">
+        <span class="pdf-brand">SYNAPSE OS · SOLVED STUDY PACK</span>
+        <span class="pdf-num">Page ${idx + 1} of ${pages.length}</span>
+      </div>
+      <h2>${escapeHtml(p.heading || `Question ${idx + 1}`)}</h2>
+      <div class="pdf-question-box">
+        <strong>Question:</strong>
+        <div>${escapeHtml(p.question || '').replace(/\n/g, '<br>')}</div>
+      </div>
+      <div class="pdf-solution-box">
+        <strong>Step-by-Step Solution:</strong>
+        <div>${escapeHtml(p.solution || '').replace(/\n/g, '<br>')}</div>
+      </div>
+    </section>
+  `).join('');
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>${title}</title>
+<style>
+  body { font-family: 'Segoe UI', system-ui, sans-serif; color: #18181b; margin: 0; padding: 24px; background: #fff; }
+  .pdf-toolbar { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; background: #f4f4f5; border-radius: 10px; margin-bottom: 20px; }
+  .pdf-toolbar button { background: #0f766e; color: #fff; border: none; padding: 8px 16px; border-radius: 8px; font-weight: 600; cursor: pointer; }
+  .pdf-page { max-width: 780px; margin: 0 auto 28px auto; padding: 28px 32px; border: 1px solid #e4e4e7; border-radius: 12px; page-break-after: always; break-after: page; }
+  .pdf-page:last-child { page-break-after: auto; break-after: auto; }
+  .pdf-page-header { display: flex; justify-content: space-between; font-size: 11px; letter-spacing: 0.06em; color: #71717a; margin-bottom: 14px; border-bottom: 1px solid #e4e4e7; padding-bottom: 8px; }
+  h2 { font-size: 19px; margin: 0 0 14px 0; color: #0f766e; }
+  .pdf-question-box { background: #f8fafc; border-left: 3px solid #0f766e; padding: 12px 14px; border-radius: 6px; margin-bottom: 16px; line-height: 1.55; }
+  .pdf-solution-box { line-height: 1.65; font-size: 14px; }
+  @media print {
+    body { padding: 0; }
+    .pdf-toolbar { display: none; }
+    .pdf-page { border: none; margin: 0; padding: 18px 24px; }
+  }
+</style>
+</head>
+<body>
+  <div class="pdf-toolbar">
+    <strong>${title} (${pages.length} Separate Pages)</strong>
+    <button onclick="window.print()">Save / Print as PDF</button>
+  </div>
+  ${pagesHtml}
+  <script>setTimeout(() => { try { window.print(); } catch {} }, 350);</script>
+</body>
+</html>`;
+}
+
+function appendPdfPackCard(bubble, pdfPack) {
+  if (!bubble || !pdfPack || !Array.isArray(pdfPack.pages) || pdfPack.pages.length === 0) return;
+  const card = document.createElement('div');
+  card.className = 'chat-embedded-card pdf-pack-card morphic-card-in';
+  const chips = pdfPack.pages.slice(0, 4).map((p, i) => `
+    <div class="pdf-mini-page-pill">
+      <span class="pdf-mini-q">Q${i + 1}</span>
+      <span class="pdf-mini-t">${escapeHtml((p.heading || 'Solution').slice(0, 28))}</span>
+    </div>
+  `).join('');
+
+  card.innerHTML = `
+    <div class="embed-header">
+      <strong>📄 ${escapeHtml(pdfPack.filename || 'study_pack.pdf')}</strong>
+      <span class="pdf-page-count-badge">${pdfPack.pages.length} Pages</span>
+    </div>
+    <p class="embed-desc">${escapeHtml(pdfPack.title || 'Each question & solution formatted on its own dedicated page.')}</p>
+    <div class="pdf-mini-grid">${chips}</div>
+    <div class="embed-action-row">
+      <button type="button" class="btn-embed-action btn-export-pdf-now">Save Multi-Page PDF →</button>
+      <button type="button" class="btn-subtle btn-sm btn-download-html-pack">Download Sheet</button>
+    </div>
+  `;
+
+  card.querySelector('.btn-export-pdf-now')?.addEventListener('click', async () => {
+    const btn = card.querySelector('.btn-export-pdf-now');
+    if (btn) { btn.disabled = true; btn.textContent = 'Generating PDF...'; }
+    try {
+      const res = await fetch('/api/export/pdf', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(pdfPack)
+      });
+      if (!res.ok) throw new Error('PDF export error');
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = pdfPack.filename || 'synapse_pyqs.pdf';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+      showToast(`Downloaded ${pdfPack.filename || 'study_pack.pdf'} (${pdfPack.pages.length} pages)`, 'success', '📄');
+    } catch (e) {
+      const html = buildPrintablePdfDocument(pdfPack);
+      const win = window.open('', '_blank');
+      if (win) { win.document.open(); win.document.write(html); win.document.close(); }
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = 'Save Multi-Page PDF →'; }
+    }
+  });
+
+  card.querySelector('.btn-download-html-pack')?.addEventListener('click', () => {
+    const html = buildPrintablePdfDocument(pdfPack);
+    const blob = new Blob([html], { type: 'text/html' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = (pdfPack.filename || 'synapse_pyqs.pdf').replace(/\.pdf$/i, '.html');
+    a.click();
+    showToast('Study Pack downloaded! Open & press Ctrl+P → Save as PDF.', 'success', '📄');
+  });
+
+  bubble.appendChild(card);
+}
+
+function appendReadinessAuditCard(bubble, audit) {
+  if (!bubble || !audit) return;
+  const card = document.createElement('div');
+  card.className = 'chat-embedded-card readiness-audit-card morphic-card-in';
+  const strongHtml = (audit.strong || []).map(s => `<span class="audit-pill strong">✓ Strong · ${escapeHtml(s)}</span>`).join('');
+  const reviseHtml = (audit.revise || []).map(r => `<span class="audit-pill revise">↻ Revise · ${escapeHtml(r)}</span>`).join('');
+  card.innerHTML = `
+    <div class="embed-header">
+      <strong>Exam Readiness & Mistake Audit</strong>
+      ${audit.score ? `<span class="audit-score-badge">${escapeHtml(audit.score)}</span>` : ''}
+    </div>
+    <div class="audit-pills-wrap">${strongHtml}${reviseHtml}</div>
+    ${audit.mistakePattern ? `<p class="embed-desc" style="margin-top:8px;"><strong>Where to focus:</strong> ${escapeHtml(audit.mistakePattern)}</p>` : ''}
+  `;
+  bubble.appendChild(card);
+}
+
+function appendLiveArtifactCard(bubble, artifact) {
+  if (!bubble || !artifact || !artifact.html) return;
+  const card = document.createElement('div');
+  card.className = 'chat-embedded-card live-artifact-card morphic-card-in';
+  card.innerHTML = `
+    <div class="embed-header">
+      <strong>🌐 ${escapeHtml(artifact.title || 'Live Interactive Preview')}</strong>
+      <span class="artifact-live-tag">Live</span>
+    </div>
+    <iframe class="artifact-preview-frame" sandbox="allow-scripts"></iframe>
+    <div class="embed-action-row" style="margin-top:10px;">
+      <button type="button" class="btn-embed-action btn-open-artifact-full">Open Fullscreen →</button>
+      <button type="button" class="btn-subtle btn-sm btn-download-artifact">Download HTML</button>
+    </div>
+  `;
+  const frame = card.querySelector('.artifact-preview-frame');
+  if (frame) frame.srcdoc = artifact.html;
+
+  card.querySelector('.btn-open-artifact-full')?.addEventListener('click', () => {
+    const win = window.open('', '_blank');
+    if (win) {
+      win.document.open();
+      win.document.write(artifact.html);
+      win.document.close();
+    }
+  });
+  card.querySelector('.btn-download-artifact')?.addEventListener('click', () => {
+    const blob = new Blob([artifact.html], { type: 'text/html' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `${(artifact.title || 'synapse_project').toLowerCase().replace(/[^a-z0-9]+/g, '_')}.html`;
+    a.click();
+  });
+  bubble.appendChild(card);
+}
+
+// Auto-expanding Claude/Manus textarea UX (Enter submits, Shift+Enter adds newline)
+if (userInput && userInput.tagName === 'TEXTAREA') {
+  const autoResizeInput = () => {
+    userInput.style.height = 'auto';
+    userInput.style.height = Math.min(userInput.scrollHeight, 140) + 'px';
+  };
+  userInput.addEventListener('input', autoResizeInput);
+  userInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      if (userInput.value.trim() || attachedFile) {
+        chatForm?.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+      }
+    }
+  });
+}
+
+function cleanNotebookMath(str = '') {
+  return (str || '')
+    .replace(/\\\(|\\\)|\\\[|\\\]|\$\$/g, '')
+    .replace(/\\(?:left|right|big|Big)\b/g, '')
+    .replace(/\\[,;:!]|\\quad/g, ' ')
+    .replace(/\{\\rm\s*([^}]+)\}/g, '$1')
+    .replace(/\\rm\b/g, '')
+    .replace(/_\{([^}]+)\}/g, '_$1')
+    .replace(/\^\{2\}/g, '²')
+    .replace(/\^\{3\}/g, '³')
+    .replace(/\^\{([^}]+)\}/g, '^$1')
+    .replace(/\\(?:d|t)?frac\{([^}]+)\}\{([^}]+)\}/g, '($1 / $2)')
+    .replace(/\\sqrt\{([^}]+)\}/g, '√($1)')
+    .replace(/\\text\{([^}]+)\}|\\mathrm\{([^}]+)\}/g, '$1$2')
+    .replace(/\\?overline\{([^}]+)\}/g, '$1 (repeating)')
+    .replace(/\\(?:times|cdot)\b/g, '×')
+    .replace(/\\approx\b/g, '≈')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
+window.downloadChapterOffline = async function (btn, pdfUrl) {
+  if (!pdfUrl) {
+    showToast('Select a chapter first to save offline.', 'info', '📥');
+    return;
+  }
+  const orig = btn.textContent;
+  btn.textContent = 'Saving...';
+  btn.disabled = true;
+  try {
+    const res = await fetch(pdfUrl);
+    if (!res.ok) throw new Error('Download failed');
+    if ('caches' in window) {
+      const cache = await caches.open('synapse-ncert-offline');
+      await cache.put(pdfUrl, res.clone());
+    }
+    btn.textContent = '✓ Saved Offline';
+    btn.classList.add('saved-offline');
+    showToast('Chapter saved! Readable offline anytime.', 'success', '📥');
+  } catch (e) {
+    btn.textContent = orig;
+    showToast('Could not cache PDF right now.', 'warning', '⚠️');
+  } finally {
+    btn.disabled = false;
+  }
+};
+
+function appendSolutionNotebookCard(bubble, cardData) {
+  if (!bubble || !cardData) return;
+  const el = document.createElement('div');
+  el.className = 'solution-notebook-card morphic-card-in';
+  const stepsList = (cardData.steps || '').split(';').map(s => cleanNotebookMath(s)).filter(Boolean);
+  const backendSvg = (cardData.svgDiagram && cardData.svgDiagram.includes('<svg'))
+    ? `<div class="sol-nb-diagram sol-2d-svg-wrap">${cardData.svgDiagram}</div>`
+    : ((cardData.beforeLabel || cardData.afterLabel)
+        ? `<div class="sol-nb-diagram">
+             ${cardData.beforeLabel ? `<div class="sol-diag-row"><span class="sol-diag-badge">Initially</span><code>${escapeHtml(cleanNotebookMath(cardData.beforeLabel))}</code></div>` : ''}
+             ${cardData.afterLabel ? `<div class="sol-diag-row after"><span class="sol-diag-badge after">After</span><code>${escapeHtml(cleanNotebookMath(cardData.afterLabel))}</code></div>` : ''}
+           </div>`
+        : '');
+
+  el.innerHTML = `
+    <div class="sol-nb-head">
+      <span class="sol-nb-tag">SOLUTION</span>
+      ${cardData.question ? `<strong>${escapeHtml(cleanNotebookMath(cardData.question))}</strong>` : ''}
+    </div>
+    <div class="sol-nb-grid">
+      <div class="sol-nb-left">
+        ${cardData.formula ? `<div class="sol-nb-formula-box"><span>Formula</span><code>${escapeHtml(cleanNotebookMath(cardData.formula))}</code></div>` : ''}
+        ${stepsList.length ? `<ul class="sol-nb-steps">${stepsList.map(st => `<li>${escapeHtml(st)}</li>`).join('')}</ul>` : ''}
+      </div>
+      <div class="sol-nb-right">
+        ${backendSvg}
+        ${cardData.conclusion ? `<div class="sol-nb-conclusion"><span>Conclusion</span><p>${escapeHtml(cleanNotebookMath(cardData.conclusion))}</p></div>` : ''}
+      </div>
+    </div>
+  `;
+  bubble.appendChild(el);
+}
+
+function appendBookMatchCard(bubble, bm) {
+  if (!bubble || !bm?.chapterTitle || !bm?.bookTitle) return;
+  const existing = bubble.querySelector('.book-match-inline-card');
+  if (existing) existing.remove();
+  const card = document.createElement('div');
+  card.className = 'book-match-inline-card morphic-card-in';
+  card.innerHTML = `
+    <div class="bmi-meta">
+      <span class="sol-nb-tag">NCERT BOOK</span>
+      <strong>${escapeHtml(bm.className || '')} ${escapeHtml(bm.bookTitle)} — ${escapeHtml(bm.chapterTitle)}</strong>
+    </div>
+    <div class="bmi-actions">
+      <button type="button" class="btn-magic-finish bmi-open-book">Open Book Pages</button>
+      <button type="button" class="btn-magic-tool bmi-open-notes">Notes &amp; Quiz</button>
+      <button type="button" class="btn-magic-tool bmi-open-sol">Solutions</button>
+    </div>
+  `;
+  const openOpts = (subTab) => ({
+    className: bm.className,
+    classNum: bm.classNum,
+    pdfFile: bm.pdfFile,
+    language: bm.medium === 'Hindi' ? 'hi' : 'en',
+    initialSubTab: subTab
+  });
+  card.querySelector('.bmi-open-book')?.addEventListener('click', () => {
+    if (typeof openMagicBook === 'function') openMagicBook(`${bm.bookTitle} (${bm.className})`, bm.chapterTitle, bm.chapters || [], bm.pdfUrl || '', openOpts('textbook'));
+  });
+  card.querySelector('.bmi-open-notes')?.addEventListener('click', () => {
+    if (typeof openMagicBook === 'function') openMagicBook(`${bm.bookTitle} (${bm.className})`, bm.chapterTitle, bm.chapters || [], bm.pdfUrl || '', openOpts('studio'));
+  });
+  card.querySelector('.bmi-open-sol')?.addEventListener('click', () => {
+    if (typeof openMagicBook === 'function') openMagicBook(`${bm.bookTitle} (${bm.className})`, bm.chapterTitle, bm.chapters || [], bm.pdfUrl || '', openOpts('solutions'));
+  });
+  bubble.appendChild(card);
+}
+
+function appendGeneratedImageCard(bubble, imgData) {
+  if (!bubble || !imgData?.url) return;
+  const el = document.createElement('div');
+  el.className = 'generated-visual-card morphic-card-in';
+  const safeCaption = escapeHtml(imgData.caption || 'Visual Illustration');
+  const srcUrl = imgData.url;
+  el.innerHTML = `
+    <div class="gvc-head">
+      <span class="sol-nb-tag">VISUAL</span>
+      <strong>${safeCaption}</strong>
+      <a class="btn-magic-mini-copy" href="${escapeHtml(srcUrl)}" download="synapse-visual.jpg" target="_blank" rel="noopener">Save</a>
+    </div>
+    <div class="gvc-img-wrap">
+      <div class="magic-loading-state gvc-loader"><span class="thinking-shimmer-dot"></span><span>Generating visual...</span></div>
+      <img src="${escapeHtml(srcUrl)}" alt="${safeCaption}" class="gvc-img hidden" />
+    </div>
+  `;
+  const img = el.querySelector('.gvc-img');
+  const loader = el.querySelector('.gvc-loader');
+  if (img) {
+    img.addEventListener('load', () => {
+      loader?.remove();
+      img.classList.remove('hidden');
+    });
+    img.addEventListener('error', () => {
+      if (loader) loader.innerHTML = '<span>Visual preview unavailable offline.</span>';
+    });
+  }
+  bubble.appendChild(el);
+}
+
+// ========================================================
+// 10. INTERACTIVE MAGIC BOOK STUDIO (NOTEBOOKLM + REAL NCERT TEXTBOOK + SOLUTIONS + TEACHER GRADER)
+// ========================================================
+let activeMagicBookState = {
+  bookTitle: '', chapterTitle: '', chapters: [], bookUrl: '', options: {},
+  data: null, textbookData: null, solutionsData: null,
+  activeSubTab: 'studio', solvedCount: 0, totalPractice: 0,
+  teacherQuestion: '', teacherMaxMarks: 3, teacherImage: null
+};
+
+function renderMagicStudioView() {
+  const body = document.getElementById('magicBookBody');
+  const data = activeMagicBookState.data;
+  if (!body || !data) return;
+
+  const isStem = /\b(?:math|maths|physics|chemistry|biology|science|गणित|विज्ञान)\b/i.test(`${activeMagicBookState.bookTitle} ${activeMagicBookState.chapterTitle}`);
+  const sectionsHtml = (data.sections || []).map((sec, idx) => {
+    const leftTxt = cleanNotebookMath(sec.leftMath || sec.formula || sec.heading || '');
+    const rightTxt = cleanNotebookMath(sec.rightExplain || sec.explanation || '');
+    const copyTxt = `${sec.heading}: ${leftTxt} — ${rightTxt}`;
+    return `
+      <div class="topic-split-card">
+        <div class="magic-sec-head">
+          <strong>${idx + 1}. ${escapeHtml(sec.heading || `Topic ${idx + 1}`)}</strong>
+          <button type="button" class="btn-magic-mini-copy" data-copy="${escapeHtml(copyTxt)}">Copy</button>
+        </div>
+        <div class="topic-split-grid">
+          <div class="topic-left-math">
+            <span class="topic-col-kicker">${isStem ? 'Formula / Solved Steps' : 'Key Rule / Core Point'}</span>
+            <div class="topic-math-code">${escapeHtml(leftTxt)}${sec.unit ? `\n(${escapeHtml(sec.unit)})` : ''}</div>
+          </div>
+          <div class="topic-right-explain">
+            <span class="topic-col-kicker">Simple Explanation</span>
+            <p>${escapeHtml(rightTxt)}</p>
+          </div>
+        </div>
+      </div>`;
+  }).join('');
+
+  const trapsHtml = (data.keyTraps || []).length
+    ? `<div class="magic-traps-box"><strong>Quick Exam Tips</strong><ul>${data.keyTraps.map(t => `<li>${escapeHtml(cleanNotebookMath(t))}</li>`).join('')}</ul></div>`
+    : '';
+
+  body.innerHTML = `
+    <div class="topic-notes-stack">
+      <div class="magic-def-box">
+        <div class="magic-sec-head">
+          <span>TOPIC OVERVIEW</span>
+          <button type="button" class="btn-magic-mini-copy" data-copy="${escapeHtml(data.definition || '')}">Copy</button>
+        </div>
+        <p>${escapeHtml(cleanNotebookMath(data.definition || ''))}</p>
+      </div>
+      ${sectionsHtml}
+      ${trapsHtml}
+    </div>
+  `;
+
+  body.querySelectorAll('.btn-magic-mini-copy[data-copy]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      navigator.clipboard?.writeText(btn.dataset.copy || '').catch(() => {});
+      const prev = btn.textContent;
+      btn.textContent = 'Copied ✓';
+      setTimeout(() => { btn.textContent = prev; }, 1400);
+    });
+  });
+
+  body.querySelectorAll('.magic-mcq-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const card = btn.closest('.magic-prac-card');
+      if (!card || card.dataset.answered) return;
+      card.dataset.answered = 'true';
+      const chosen = parseInt(btn.dataset.oi, 10);
+      const correct = parseInt(btn.dataset.ci, 10);
+      card.querySelectorAll('.magic-mcq-btn').forEach((b, idx) => {
+        b.disabled = true;
+        if (idx === correct) b.classList.add('correct');
+        else if (idx === chosen) b.classList.add('wrong');
+      });
+      card.querySelector('.magic-mcq-exp')?.classList.remove('hidden');
+      activeMagicBookState.solvedCount++;
+      const prog = document.getElementById('magicPracticeProgress');
+      if (prog) prog.textContent = `${activeMagicBookState.solvedCount}/${activeMagicBookState.totalPractice} Done`;
+    });
+  });
+
+  body.querySelectorAll('.btn-magic-toggle-sol').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const card = btn.closest('.magic-prac-card');
+      const sol = card?.querySelector('.magic-exam-sol');
+      if (!sol) return;
+      const opening = sol.classList.contains('hidden');
+      sol.classList.toggle('hidden');
+      btn.textContent = opening ? 'Hide Solution' : 'Show Exam Solution';
+      if (opening && !card.dataset.answered) {
+        card.dataset.answered = 'true';
+        activeMagicBookState.solvedCount++;
+        const prog = document.getElementById('magicPracticeProgress');
+        if (prog) prog.textContent = `${activeMagicBookState.solvedCount}/${activeMagicBookState.totalPractice} Done`;
+      }
+    });
+  });
+
+  if (typeof renderMermaidDiagrams === 'function') {
+    try { renderMermaidDiagrams(body); } catch (e) {}
+  }
+
+  document.getElementById('magicInlineSpeakBtn')?.addEventListener('click', () => {
+    document.getElementById('magicAudioBtn')?.click();
+  });
+}
+
+async function renderMagicTextbookView() {
+  if (window._synapseLabRaf) { cancelAnimationFrame(window._synapseLabRaf); window._synapseLabRaf = null; }
+  const body = document.getElementById('magicBookBody');
+  const shell = document.querySelector('.magic-book-shell');
+  if (!body) return;
+  body.classList.add('is-reading-book');
+  shell?.classList.add('reading-mode');
+
+  const opts = activeMagicBookState.options || {};
+  const cachedPdfMeta = activeMagicBookState.data?.pdfMeta;
+  let pdfUrl = cachedPdfMeta?.pdfUrl || activeMagicBookState.bookUrl || '';
+  if (!pdfUrl && opts.className && opts.pdfFile) {
+    pdfUrl = `/api/ncert/pdf?className=${encodeURIComponent(opts.className)}&pdf=${encodeURIComponent(opts.pdfFile)}`;
+  }
+  let text = cachedPdfMeta?.textExcerpt || opts.sourceContent || '';
+  let pages = cachedPdfMeta?.pages || 0;
+
+  if (pdfUrl && pdfUrl.startsWith('/api/ncert/pdf')) {
+    body.innerHTML = `
+      <div class="book-reader-viewport">
+        <div class="book-stage-wrap" id="pdfCanvasStage">
+          <button type="button" class="book-side-arrow left" id="bookSlidePrevBtn" title="Previous Page (←)" aria-label="Previous Page">‹</button>
+          <div class="book-spread-host" id="bookSpreadHost">
+            <div class="magic-loading-state"><span class="thinking-shimmer-dot"></span><span>Opening pages...</span></div>
+            <canvas id="ncertPdfCanvas" class="hidden"></canvas>
+            <canvas id="ncertPdfCanvas2" class="hidden"></canvas>
+          </div>
+          <button type="button" class="book-side-arrow right" id="bookSlideNextBtn" title="Next Page (→)" aria-label="Next Page">›</button>
+        </div>
+        <div class="tb-reader-pages hidden" id="pdfTextFallbackBox"></div>
+        <div class="book-bottom-bar">
+          <div class="book-scrubber-group">
+            <span class="book-page-label" id="pdfPageIndicator">Page 1</span>
+            <input type="range" id="bookPageScrubber" class="book-page-scrubber" min="1" max="1" value="1" aria-label="Jump to page">
+          </div>
+          <div class="book-bar-actions">
+            <button type="button" class="btn-magic-tool" id="pdfSpreadBtn" title="Toggle 1-Page / 2-Page Book View">${window.innerWidth >= 1060 ? '1-Page' : '2-Page'}</button>
+            <button type="button" class="btn-magic-tool" id="pdfZoomOutBtn" title="Zoom Out">-</button>
+            <button type="button" class="btn-magic-tool" id="pdfZoomFitBtn" title="Fit Full Page">Fit</button>
+            <button type="button" class="btn-magic-tool" id="pdfZoomInBtn" title="Zoom In">+</button>
+            <button type="button" class="btn-magic-tool" id="pdfToggleTextBtn">Text</button>
+            <button type="button" class="btn-magic-tool" id="pdfSaveOfflineBtn">Save Offline</button>
+            <button type="button" class="btn-magic-finish" id="tbAskCoachExtractBtn">Ask AI</button>
+          </div>
+        </div>
+      </div>
+    `;
+
+    document.getElementById('pdfSaveOfflineBtn')?.addEventListener('click', (ev) => {
+      downloadChapterOffline(ev.currentTarget, pdfUrl);
+    });
+
+    document.getElementById('tbAskCoachExtractBtn')?.addEventListener('click', () => {
+      openBooksCoachDrawer({
+        className: activeMagicBookState.options?.className || activeVaultClass,
+        bookTitle: activeMagicBookState.bookTitle,
+        chapterTitle: activeMagicBookState.chapterTitle,
+        excerpt: activeMagicBookState.data?.pdfMeta?.textExcerpt || ''
+      }, `Explain the key concepts and solve important numericals from "${activeMagicBookState.chapterTitle}" simply.`);
+    });
+
+    try {
+      const pdfjs = await loadPdfJs();
+      const resp = await fetch(pdfUrl);
+      if (!resp.ok) throw new Error('PDF fetch failed');
+      const arrBuf = await resp.arrayBuffer();
+      const pdfDoc = await pdfjs.getDocument({ data: arrBuf }).promise;
+      let pageNum = 1;
+      let zoomMultiplier = 1.0;
+      let twoPageSpread = window.innerWidth >= 1120;
+      let textMode = false;
+      let isRendering = false;
+
+      const canvas1 = document.getElementById('ncertPdfCanvas');
+      const canvas2 = document.getElementById('ncertPdfCanvas2');
+      const stage = document.getElementById('pdfCanvasStage');
+      const spreadHost = document.getElementById('bookSpreadHost');
+      const indicator = document.getElementById('pdfPageIndicator');
+      const scrubber = document.getElementById('bookPageScrubber');
+      const prevArrow = document.getElementById('bookSlidePrevBtn');
+      const nextArrow = document.getElementById('bookSlideNextBtn');
+      const spreadBtn = document.getElementById('pdfSpreadBtn');
+      const textBox = document.getElementById('pdfTextFallbackBox');
+
+      if (scrubber) {
+        scrubber.max = String(pdfDoc.numPages);
+        scrubber.value = '1';
+      }
+
+      const updateSpreadBtnLabel = () => {
+        if (spreadBtn) spreadBtn.textContent = twoPageSpread ? '1-Page' : '2-Page';
+      };
+      updateSpreadBtnLabel();
+
+      const renderSingleCanvas = async (targetCanvas, num, fitScale) => {
+        const page = await pdfDoc.getPage(num);
+        const vp = page.getViewport({ scale: fitScale });
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        targetCanvas.width = Math.floor(vp.width * dpr);
+        targetCanvas.height = Math.floor(vp.height * dpr);
+        targetCanvas.style.width = `${Math.floor(vp.width)}px`;
+        targetCanvas.style.height = `${Math.floor(vp.height)}px`;
+        const ctx = targetCanvas.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        await page.render({ canvasContext: ctx, viewport: vp }).promise;
+        targetCanvas.classList.remove('hidden');
+        return page;
+      };
+
+      const drawPage = async (num, slideDir = 0) => {
+        if (!canvas1 || !pdfDoc || isRendering) return;
+        isRendering = true;
+        try {
+          pageNum = Math.max(1, Math.min(pdfDoc.numPages, num));
+          const step = twoPageSpread ? 2 : 1;
+          const showSecond = twoPageSpread && (pageNum + 1 <= pdfDoc.numPages);
+
+          if (spreadHost && slideDir !== 0) {
+            spreadHost.classList.remove('slide-next', 'slide-prev');
+            void spreadHost.offsetWidth;
+            spreadHost.classList.add(slideDir > 0 ? 'slide-next' : 'slide-prev');
+          }
+
+          const firstPage = await pdfDoc.getPage(pageNum);
+          const unscaled = firstPage.getViewport({ scale: 1 });
+          const availH = Math.max(320, (stage?.clientHeight || 620) - 24);
+          const availW = Math.max(280, (stage?.clientWidth || 780) - (showSecond ? 116 : 96));
+          const maxPageW = showSecond ? (availW - 14) / 2 : availW;
+          const autoFitScale = Math.min(availH / unscaled.height, maxPageW / unscaled.width);
+          const effectiveScale = Math.max(0.45, Math.min(2.6, autoFitScale * zoomMultiplier));
+
+          if (stage) {
+            stage.classList.toggle('is-zoomed', zoomMultiplier > 1.04);
+          }
+
+          await renderSingleCanvas(canvas1, pageNum, effectiveScale);
+          if (showSecond && canvas2) {
+            await renderSingleCanvas(canvas2, pageNum + 1, effectiveScale);
+          } else if (canvas2) {
+            canvas2.classList.add('hidden');
+          }
+
+          stage?.querySelector('.magic-loading-state')?.remove();
+
+          if (indicator) {
+            indicator.textContent = showSecond
+              ? `Pages ${pageNum}–${pageNum + 1} / ${pdfDoc.numPages}`
+              : `Page ${pageNum} / ${pdfDoc.numPages}`;
+          }
+          if (scrubber) scrubber.value = String(pageNum);
+          if (prevArrow) prevArrow.disabled = pageNum <= 1;
+          if (nextArrow) nextArrow.disabled = pageNum + (showSecond ? 1 : 0) >= pdfDoc.numPages;
+
+          if (textBox && !textBox.classList.contains('hidden')) {
+            const tc = await firstPage.getTextContent();
+            textBox.innerHTML = `<strong>Page ${pageNum}:</strong><br><br>${escapeHtml(tc.items.map(it => it.str).join(' '))}`;
+          }
+        } finally {
+          isRendering = false;
+        }
+      };
+
+      const stepPage = (dir) => {
+        const delta = (twoPageSpread ? 2 : 1) * dir;
+        const target = Math.max(1, Math.min(pdfDoc.numPages, pageNum + delta));
+        if (target !== pageNum) drawPage(target, dir);
+      };
+
+      await drawPage(1, 0);
+
+      prevArrow?.addEventListener('click', () => stepPage(-1));
+      nextArrow?.addEventListener('click', () => stepPage(1));
+      scrubber?.addEventListener('input', (e) => {
+        const target = parseInt(e.target.value, 10) || 1;
+        drawPage(target, target >= pageNum ? 1 : -1);
+      });
+      spreadBtn?.addEventListener('click', () => {
+        twoPageSpread = !twoPageSpread;
+        updateSpreadBtnLabel();
+        drawPage(pageNum, 0);
+      });
+      document.getElementById('pdfZoomInBtn')?.addEventListener('click', () => {
+        zoomMultiplier = Math.min(2.2, +(zoomMultiplier + 0.2).toFixed(2));
+        drawPage(pageNum, 0);
+      });
+      document.getElementById('pdfZoomOutBtn')?.addEventListener('click', () => {
+        zoomMultiplier = Math.max(0.7, +(zoomMultiplier - 0.15).toFixed(2));
+        drawPage(pageNum, 0);
+      });
+      document.getElementById('pdfZoomFitBtn')?.addEventListener('click', () => {
+        zoomMultiplier = 1.0;
+        drawPage(pageNum, 0);
+      });
+
+      // Horizontal Touch / Pointer Swipe to flip pages naturally
+      let swipeStartX = 0;
+      let swipeStartY = 0;
+      stage?.addEventListener('pointerdown', (e) => {
+        if (e.target.closest('button')) return;
+        swipeStartX = e.clientX;
+        swipeStartY = e.clientY;
+      });
+      stage?.addEventListener('pointerup', (e) => {
+        if (!swipeStartX || e.target.closest('button')) return;
+        const dx = e.clientX - swipeStartX;
+        const dy = e.clientY - swipeStartY;
+        swipeStartX = 0;
+        swipeStartY = 0;
+        if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+          stepPage(dx < 0 ? 1 : -1);
+        }
+      });
+
+      // Trackpad horizontal swipe wheel turns page cleanly
+      let lastWheelTurn = 0;
+      stage?.addEventListener('wheel', (e) => {
+        if (zoomMultiplier > 1.04) return;
+        if (Math.abs(e.deltaX) > 26 && Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
+          const now = Date.now();
+          if (now - lastWheelTurn > 320) {
+            lastWheelTurn = now;
+            stepPage(e.deltaX > 0 ? 1 : -1);
+          }
+          e.preventDefault();
+        }
+      }, { passive: false });
+
+      window._activeBookKeyHandler = (e) => {
+        const modal = document.getElementById('magicBookModal');
+        if (!modal || modal.classList.contains('hidden') || activeMagicBookState.activeSubTab !== 'textbook') return;
+        if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
+        if (e.key === 'ArrowRight' || e.key === 'PageDown') {
+          e.preventDefault();
+          stepPage(1);
+        } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+          e.preventDefault();
+          stepPage(-1);
+        }
+      };
+
+      document.getElementById('pdfToggleTextBtn')?.addEventListener('click', async (ev) => {
+        textMode = !textMode;
+        if (textMode) {
+          const p = await pdfDoc.getPage(pageNum);
+          const tc = await p.getTextContent();
+          if (textBox) textBox.innerHTML = `<strong>Page ${pageNum} Text:</strong><br><br>${escapeHtml(tc.items.map(it => it.str).join(' '))}`;
+          textBox?.classList.remove('hidden');
+          stage?.classList.add('hidden');
+          ev.currentTarget.textContent = 'Pages';
+        } else {
+          textBox?.classList.add('hidden');
+          stage?.classList.remove('hidden');
+          ev.currentTarget.textContent = 'Text';
+        }
+      });
+      return;
+    } catch (e) {}
+  }
+
+  // Fallback text reader if saved Note or text-only source
+  if (!text && opts.className && opts.pdfFile) {
+    try {
+      const r = await fetch(`/api/ncert/chapter-text?className=${encodeURIComponent(opts.className)}&pdf=${encodeURIComponent(opts.pdfFile)}`);
+      const j = await r.json();
+      text = j.text || '';
+      pages = j.pages || 0;
+    } catch {}
+  }
+
+  body.innerHTML = text
+    ? `<div class="ncert-textbook-reader"><div class="tb-reader-head"><strong>${escapeHtml(activeMagicBookState.chapterTitle)}</strong>${pages ? `<span class="vault-cat-badge">${pages} Pages</span>` : ''}</div><div class="tb-reader-pages">${escapeHtml(text).replace(/\n/g, '<br>')}</div></div>`
+    : `<div class="ncert-textbook-reader"><p style="color:var(--text-muted);font-size:13px;">Open any Class 1–12 NCERT chapter from Books to read pages smoothly.</p></div>`;
+}
+
+function renderVisualLabAndGameView() {
+  if (window._synapseLabRaf) { cancelAnimationFrame(window._synapseLabRaf); window._synapseLabRaf = null; }
+  const body = document.getElementById('magicBookBody');
+  if (!body) return;
+  const chTitle = activeMagicBookState.chapterTitle || activeMagicBookState.bookTitle || 'Chapter';
+  const bkTitle = activeMagicBookState.bookTitle || 'NCERT';
+  const topicText = `${bkTitle} ${chTitle}`.toLowerCase();
+
+  let defaultSim = 'concept';
+  if (/electric|ohm|current|magnet|circuit|विद्युत/i.test(topicText)) defaultSim = 'circuit';
+  else if (/light|optics|lens|mirror|refract|reflect|human eye|prism|प्रकाश/i.test(topicText)) defaultSim = 'optics';
+  else if (/gravitat|force|motion|work|energy|newton|गुरुत्वाकर्षण/i.test(topicText)) defaultSim = 'gravity';
+  else if (/trig|wave|sound|oscillat|circle|triangle|polynomial|real numbers|quadratic|arithmetic|coordinate|math|maths|संख्या|त्रिकोण/i.test(topicText)) defaultSim = 'math';
+  else if (/chemical|reaction|acid|base|salt|metal|carbon|periodic|atom|molecule|रासायनिक/i.test(topicText)) defaultSim = 'chem';
+
+  const sections = activeMagicBookState.data?.sections || [];
+  const pairs = sections.slice(0, 4).map((s, idx) => ({
+    id: `p-${idx}`,
+    left: (s.heading || `Point ${idx + 1}`).slice(0, 42),
+    right: s.formula ? cleanNotebookMath(s.formula) : (s.explanation || '').slice(0, 68)
+  }));
+  const pyqs = activeMagicBookState.data?.pyqs || [];
+  if (pairs.length < 3 && pyqs.length) {
+    pyqs.slice(0, 3 - pairs.length).forEach((pq, idx) => {
+      pairs.push({
+        id: `pyq-${idx}`,
+        left: `${pq.year || 'Board'} (${pq.marks || 3}M)`,
+        right: (pq.question || '').slice(0, 68)
+      });
+    });
+  }
+  if (pairs.length < 2) {
+    pairs.push(
+      { id: 'ch-1', left: `${chTitle.replace(/^\d+:\s*/, '').slice(0, 28)} — Core Idea`, right: (activeMagicBookState.data?.definition || `Key theme and definitions of ${chTitle}`).slice(0, 68) },
+      { id: 'ch-2', left: 'Exam Writing Structure', right: 'Introduction/Given + Key Steps + Clear Conclusion' }
+    );
+  }
+  const leftCards = [...pairs].sort(() => Math.random() - 0.5);
+  const rightCards = [...pairs].sort(() => Math.random() - 0.5);
+
+  const cleanPromptSeed = `${chTitle.replace(/^\d+:\s*/, '')} (${bkTitle}) textbook concept diagram`.trim();
+  const simTabsList = [
+    ...(defaultSim === 'math' ? [{ id: 'math', label: 'Math & Euclid Lab' }] : []),
+    ...(defaultSim === 'chem' ? [{ id: 'chem', label: 'Reaction & Bond Lab' }] : []),
+    ...(defaultSim === 'concept' ? [{ id: 'concept', label: 'Chapter Concept Map' }] : []),
+    { id: 'gravity', label: 'Gravitation' },
+    { id: 'circuit', label: "Ohm's Circuit" },
+    { id: 'optics', label: 'Optics Ray Lab' },
+    ...(defaultSim !== 'math' ? [{ id: 'math', label: 'Math Wave & Circle' }] : [])
+  ];
+
+  body.innerHTML = `
+    <div class="visual-img-gen-bar">
+      <input type="text" id="visualGenInput" class="visual-gen-input" value="${escapeHtml(cleanPromptSeed)}" placeholder="Describe chapter concept to visualize...">
+      <button type="button" class="btn-magic-finish" id="visualGenInteractiveBtn">Create Interactive</button>
+      <button type="button" class="btn-magic-tool" id="visualGenDiagramBtn">Diagram</button>
+      <button type="button" class="btn-magic-tool" id="visualGenBtn">AI Scene</button>
+    </div>
+    <div id="visualGenResult" class="visual-gen-result hidden"></div>
+    <div class="visual-lab-grid">
+      <div class="visual-sim-panel">
+        <div class="visual-sim-tabs" id="visualSimTabs">
+          ${simTabsList.map(t => `<button type="button" class="vsim-pill ${defaultSim === t.id ? 'active' : ''}" data-sim="${t.id}">${escapeHtml(t.label)}</button>`).join('')}
+        </div>
+        <canvas id="synapseVisualLabCanvas" width="520" height="270"></canvas>
+        <div class="visual-sim-controls">
+          <div class="sim-slider-group">
+            <label id="simSlider1Label">Factor A: <strong id="simSlider1Val">1.0×</strong></label>
+            <input type="range" id="simSlider1" min="10" max="30" value="20">
+          </div>
+          <div class="sim-slider-group">
+            <label id="simSlider2Label">Factor B: <strong id="simSlider2Val">1.0×</strong></label>
+            <input type="range" id="simSlider2" min="5" max="25" value="12">
+          </div>
+          <button type="button" class="btn-magic-tool" id="simToggle3DBtn">3D Mode: ON</button>
+        </div>
+        <div class="sim-live-readout" id="simLiveReadout">Interactive Visual Simulator Ready</div>
+      </div>
+
+      <div class="visual-game-panel">
+        <div class="magic-pane-title">
+          <strong>Chapter Match Sprint (${escapeHtml(chTitle.replace(/^\d+:\s*/, '').slice(0, 26))})</strong>
+          <span id="matchGameScore">0 / ${pairs.length} Matched</span>
+        </div>
+        <p style="font-size:12px;color:var(--text-muted);margin:0 0 8px;">Match each concept from this chapter with its exact rule or explanation.</p>
+        <div class="match-game-cols">
+          <div class="match-col" id="matchLeftCol">
+            ${leftCards.map(c => `<button type="button" class="match-card-btn" data-side="L" data-pid="${escapeHtml(c.id)}">${escapeHtml(c.left)}</button>`).join('')}
+          </div>
+          <div class="match-col" id="matchRightCol">
+            ${rightCards.map(c => `<button type="button" class="match-card-btn" data-side="R" data-pid="${escapeHtml(c.id)}">${escapeHtml(c.right)}</button>`).join('')}
+          </div>
+        </div>
+        <div id="matchGameWinBanner" class="tr-cross-q hidden" style="margin-top:10px;background:rgba(16,185,129,0.14);border-color:rgba(16,185,129,0.4);">
+          <strong>Chapter Concepts Matched.</strong>
+        </div>
+      </div>
+    </div>
+  `;
+
+  document.getElementById('visualGenInteractiveBtn')?.addEventListener('click', async () => {
+    const promptVal = (document.getElementById('visualGenInput')?.value || cleanPromptSeed).trim();
+    const resBox = document.getElementById('visualGenResult');
+    if (!resBox || !promptVal) return;
+    resBox.classList.remove('hidden');
+    resBox.innerHTML = `<div class="generated-visual-card"><div class="magic-loading-state"><span class="thinking-shimmer-dot"></span><span>Building interactive visual explorer...</span></div></div>`;
+    try {
+      const r = await fetch('/api/visual/interactive', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ topic: promptVal, className: activeVaultClass })
+      });
+      const j = await r.json();
+      if (j.html) {
+        resBox.innerHTML = `
+          <div class="generated-visual-card morphic-card-in">
+            <div class="gvc-head">
+              <strong>${escapeHtml(j.title || promptVal)}</strong>
+              <button type="button" class="btn-subtle btn-sm" id="vlabOpenFullBtn">Fullscreen →</button>
+            </div>
+            <iframe class="artifact-preview-frame" id="vlabInteractiveFrame" sandbox="allow-scripts"></iframe>
+            ${j.caption ? `<p class="gvc-caption">${escapeHtml(j.caption)}</p>` : ''}
+          </div>
+        `;
+        const frame = document.getElementById('vlabInteractiveFrame');
+        if (frame) frame.srcdoc = j.html;
+        document.getElementById('vlabOpenFullBtn')?.addEventListener('click', () => {
+          const w = window.open('', '_blank');
+          if (w) { w.document.open(); w.document.write(j.html); w.document.close(); }
+        });
+      }
+    } catch (err) {
+      resBox.innerHTML = `<div class="generated-visual-card"><p class="gvc-caption">Could not create interactive visual: ${escapeHtml(err.message)}</p></div>`;
+    }
+  });
+
+  document.getElementById('visualGenDiagramBtn')?.addEventListener('click', async () => {
+    const promptVal = (document.getElementById('visualGenInput')?.value || cleanPromptSeed).trim();
+    const resBox = document.getElementById('visualGenResult');
+    if (!resBox || !promptVal) return;
+    resBox.classList.remove('hidden');
+    resBox.innerHTML = `<div class="generated-visual-card"><div class="magic-loading-state"><span class="thinking-shimmer-dot"></span><span>Creating labeled vector diagram...</span></div></div>`;
+    try {
+      const r = await fetch('/api/visual/diagram', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prompt: promptVal })
+      });
+      const j = await r.json();
+      if (j.svg) {
+        const blobUrl = URL.createObjectURL(new Blob([j.svg], { type: 'image/svg+xml' }));
+        resBox.innerHTML = `
+          <div class="generated-visual-card morphic-card-in">
+            <div class="gvc-head">
+              <span class="sol-nb-tag">DIAGRAM</span>
+              <strong>${escapeHtml(j.title || promptVal)}</strong>
+              <a class="btn-magic-mini-copy" href="${blobUrl}" download="concept-diagram.svg">Save SVG</a>
+            </div>
+            <div class="gvc-img-wrap" style="padding:8px;">${j.svg}</div>
+            ${j.caption ? `<div style="font-size:12px;color:var(--text-muted);padding:0 2px;">${escapeHtml(j.caption)}</div>` : ''}
+          </div>
+        `;
+        return;
+      }
+    } catch {}
+    resBox.innerHTML = `<div class="generated-visual-card"><div class="magic-loading-state">Could not create diagram right now.</div></div>`;
+  });
+
+  document.getElementById('visualGenBtn')?.addEventListener('click', () => {
+    const promptVal = (document.getElementById('visualGenInput')?.value || cleanPromptSeed).trim();
+    const resBox = document.getElementById('visualGenResult');
+    if (!resBox || !promptVal) return;
+    resBox.classList.remove('hidden');
+    resBox.innerHTML = '';
+    appendGeneratedImageCard(resBox, {
+      url: `/api/visual/image?prompt=${encodeURIComponent(promptVal)}`,
+      caption: promptVal
+    });
+  });
+
+  // Wire Concept Match Sprint Game
+  let selectedLeft = null;
+  let matchedCount = 0;
+  body.querySelectorAll('.match-card-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      if (btn.classList.contains('matched')) return;
+      if (btn.dataset.side === 'L') {
+        body.querySelectorAll('.match-card-btn[data-side="L"]').forEach(b => b.classList.remove('selected'));
+        btn.classList.add('selected');
+        selectedLeft = btn;
+      } else if (selectedLeft) {
+        if (selectedLeft.dataset.pid === btn.dataset.pid) {
+          selectedLeft.classList.remove('selected');
+          selectedLeft.classList.add('matched');
+          btn.classList.add('matched');
+          selectedLeft = null;
+          matchedCount++;
+          const lbl = document.getElementById('matchGameScore');
+          if (lbl) lbl.textContent = `${matchedCount} / ${pairs.length} Matched`;
+          if (matchedCount === pairs.length) {
+            document.getElementById('matchGameWinBanner')?.classList.remove('hidden');
+            if (typeof awardStudyReward === 'function') awardStudyReward({ xp: 30, bonusCredits: 10, reason: 'Concept Match Game Win' });
+            if (typeof launchConfettiBurst === 'function') launchConfettiBurst();
+          }
+        } else {
+          btn.classList.add('wrong-flash');
+          setTimeout(() => btn.classList.remove('wrong-flash'), 450);
+        }
+      }
+    });
+  });
+
+  // Live 2D/3D HTML5 Canvas Physics & STEM Animation Engine
+  let activeSim = defaultSim;
+  let is3D = true;
+  let tick = 0;
+  const s1 = document.getElementById('simSlider1');
+  const s2 = document.getElementById('simSlider2');
+  const s1Val = document.getElementById('simSlider1Val');
+  const s2Val = document.getElementById('simSlider2Val');
+  const s1Lbl = document.getElementById('simSlider1Label');
+  const s2Lbl = document.getElementById('simSlider2Label');
+  const readout = document.getElementById('simLiveReadout');
+  const canvas = document.getElementById('synapseVisualLabCanvas');
+
+  const syncLabels = () => {
+    const v1 = Number(s1?.value || 20) / 10;
+    const v2 = Number(s2?.value || 12) / 10;
+    if (activeSim === 'gravity') {
+      if (s1Lbl) s1Lbl.innerHTML = `Distance Factor (r): <strong>${v1.toFixed(1)}×</strong>`;
+      if (s2Lbl) s2Lbl.innerHTML = `Mass Scale (m₁): <strong>${v2.toFixed(1)}×</strong>`;
+      const ratio = (v2 / (v1 * v1));
+      if (readout) readout.textContent = `F' = (${v2.toFixed(1)}) / (${v1.toFixed(1)})² × F = ${ratio.toFixed(2)}× F (${Math.round(ratio * 100)}% Gravity Pull)`;
+    } else if (activeSim === 'circuit') {
+      const volts = Math.round(v1 * 8);
+      const ohms = Math.max(1, Math.round(v2 * 4));
+      const amps = volts / ohms;
+      if (s1Lbl) s1Lbl.innerHTML = `Voltage (V): <strong>${volts} V</strong>`;
+      if (s2Lbl) s2Lbl.innerHTML = `Resistance (R): <strong>${ohms} Ω</strong>`;
+      if (readout) readout.textContent = `Ohm's Law: I = V / R = ${volts}V / ${ohms}Ω = ${amps.toFixed(2)} A`;
+    } else if (activeSim === 'optics') {
+      if (s1Lbl) s1Lbl.innerHTML = `Object Distance (u): <strong>${Math.round(v1 * 20)} cm</strong>`;
+      if (s2Lbl) s2Lbl.innerHTML = `Focal Length (f): <strong>${Math.round(v2 * 10)} cm</strong>`;
+      if (readout) readout.textContent = `Lens Formula: 1/f = 1/v − 1/u · Real-time ray refraction view`;
+    } else if (activeSim === 'chem') {
+      const tempC = Math.round(v1 * 40);
+      const conc = v2.toFixed(1);
+      if (s1Lbl) s1Lbl.innerHTML = `Temperature: <strong>${tempC}°C</strong>`;
+      if (s2Lbl) s2Lbl.innerHTML = `Concentration: <strong>${conc} M</strong>`;
+      if (readout) readout.textContent = `Collision Rate ∝ Temperature (${tempC}°C) × Concentration (${conc}M) · Bond breaking → New products`;
+    } else if (activeSim === 'concept') {
+      const focusNode = Math.min(3, Math.max(1, Math.round(v1)));
+      if (s1Lbl) s1Lbl.innerHTML = `Focus Stage: <strong>Step ${focusNode}</strong>`;
+      if (s2Lbl) s2Lbl.innerHTML = `Flow Speed: <strong>${v2.toFixed(1)}×</strong>`;
+      if (readout) readout.textContent = `${chTitle.replace(/^\d+:\s*/, '')}: Concept 1 -> Core Theme/Evidence -> Exam Answer`;
+    } else {
+      if (s1Lbl) s1Lbl.innerHTML = `Amplitude / Scale: <strong>${v1.toFixed(1)}</strong>`;
+      if (s2Lbl) s2Lbl.innerHTML = `Frequency / Factor: <strong>${v2.toFixed(1)}</strong>`;
+      if (readout) readout.textContent = `y = ${v1.toFixed(1)}·sin(${v2.toFixed(1)}x) | Euclid: a = bq + r (0 <= r < b)`;
+    }
+  };
+
+  body.querySelectorAll('#visualSimTabs .vsim-pill').forEach(p => {
+    p.addEventListener('click', () => {
+      body.querySelectorAll('#visualSimTabs .vsim-pill').forEach(x => x.classList.remove('active'));
+      p.classList.add('active');
+      activeSim = p.dataset.sim || 'gravity';
+      syncLabels();
+    });
+  });
+  s1?.addEventListener('input', syncLabels);
+  s2?.addEventListener('input', syncLabels);
+  document.getElementById('simToggle3DBtn')?.addEventListener('click', (e) => {
+    is3D = !is3D;
+    e.currentTarget.textContent = `3D Mode: ${is3D ? 'ON' : 'OFF'}`;
+  });
+  syncLabels();
+
+  const drawFrame = () => {
+    if (!canvas || !document.body.contains(canvas)) return;
+    const ctx = canvas.getContext('2d');
+    const W = canvas.width, H = canvas.height;
+    ctx.clearRect(0, 0, W, H);
+    const grd = ctx.createLinearGradient(0, 0, 0, H);
+    grd.addColorStop(0, '#0b1324');
+    grd.addColorStop(1, '#111c33');
+    ctx.fillStyle = grd;
+    ctx.fillRect(0, 0, W, H);
+
+    // Grid lines
+    ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+    ctx.lineWidth = 1;
+    for (let x = 0; x < W; x += 26) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+    for (let y = 0; y < H; y += 26) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+
+    tick += 0.03;
+    const v1 = Number(s1?.value || 20) / 10;
+    const v2 = Number(s2?.value || 12) / 10;
+
+    if (activeSim === 'gravity') {
+      const cx = W / 2, cy = H / 2;
+      if (is3D) {
+        // 3D tilted orbital ellipse + central mass m1 + orbiting m2
+        const rx = 68 * v1, ry = 28 * v1;
+        ctx.strokeStyle = 'rgba(56,189,248,0.35)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, -0.15, 0, Math.PI * 2); ctx.stroke();
+        const ox = cx + Math.cos(tick) * rx;
+        const oy = cy + Math.sin(tick) * ry * 0.96 - Math.cos(tick) * rx * 0.12;
+        // Force line
+        ctx.strokeStyle = '#34d399';
+        ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(ox, oy); ctx.stroke();
+        // Central Planet m1
+        const g1 = ctx.createRadialGradient(cx - 5, cy - 5, 4, cx, cy, 18 + v2 * 6);
+        g1.addColorStop(0, '#93c5fd'); g1.addColorStop(1, '#1d4ed8');
+        ctx.fillStyle = g1; ctx.beginPath(); ctx.arc(cx, cy, 18 + v2 * 5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.font = 'bold 12px sans-serif'; ctx.fillText(`m₁`, cx - 8, cy + 4);
+        // Orbiting Planet m2
+        const g2 = ctx.createRadialGradient(ox - 3, oy - 3, 2, ox, oy, 13);
+        g2.addColorStop(0, '#e9d5ff'); g2.addColorStop(1, '#7e22ce');
+        ctx.fillStyle = g2; ctx.beginPath(); ctx.arc(ox, oy, 12, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.fillText(`m₂`, ox - 8, oy - 16);
+      } else {
+        const sep = 58 * v1;
+        const x1 = cx - sep / 2, x2 = cx + sep / 2;
+        const pullLen = Math.max(12, Math.min(60, 32 * v2 / (v1 * v1)));
+        ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(x1, cy); ctx.lineTo(x1 + pullLen, cy); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(x2, cy); ctx.lineTo(x2 - pullLen, cy); ctx.stroke();
+        ctx.fillStyle = '#3b82f6'; ctx.beginPath(); ctx.arc(x1, cy, 15 + v2 * 4, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#a855f7'; ctx.beginPath(); ctx.arc(x2, cy, 14, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.font = 'bold 12px sans-serif';
+        ctx.fillText(`r = ${v1.toFixed(1)}x`, cx - 22, cy - 32);
+      }
+    } else if (activeSim === 'circuit') {
+      const bx = 95, by = 52, bw = 330, bh = 166;
+      const volts = Math.round(v1 * 8), ohms = Math.max(1, Math.round(v2 * 4));
+      const speed = Math.min(5, Math.max(0.4, (volts / ohms) * 0.45));
+      ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 3;
+      ctx.strokeRect(bx, by, bw, bh);
+      // Battery
+      ctx.fillStyle = '#0f172a'; ctx.fillRect(bx - 12, by + 62, 24, 42);
+      ctx.strokeStyle = '#facc15'; ctx.beginPath(); ctx.moveTo(bx - 14, by + 76); ctx.lineTo(bx + 14, by + 76); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(bx - 8, by + 90); ctx.lineTo(bx + 8, by + 90); ctx.stroke();
+      ctx.fillStyle = '#fde047'; ctx.font = 'bold 12px sans-serif'; ctx.fillText(`${volts}V`, bx - 42, by + 88);
+      // Resistor / Bulb
+      ctx.fillStyle = `rgba(250, 204, 21, ${Math.min(0.95, speed / 4)})`;
+      ctx.beginPath(); ctx.arc(bx + bw / 2, by, 16, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.fillText(`${ohms}Ω`, bx + bw / 2 - 12, by - 22);
+      // Animated Electrons along loop
+      const perim = 2 * (bw + bh);
+      for (let e = 0; e < 14; e++) {
+        const d = ((e * (perim / 14)) + tick * 55 * speed) % perim;
+        let ex = bx, ey = by;
+        if (d < bw) { ex = bx + d; ey = by; }
+        else if (d < bw + bh) { ex = bx + bw; ey = by + (d - bw); }
+        else if (d < 2 * bw + bh) { ex = bx + bw - (d - bw - bh); ey = by + bh; }
+        else { ex = bx; ey = by + bh - (d - 2 * bw - bh); }
+        ctx.fillStyle = '#34d399';
+        ctx.beginPath(); ctx.arc(ex, ey, 4.2, 0, Math.PI * 2); ctx.fill();
+      }
+    } else if (activeSim === 'optics') {
+      const cy = H / 2, lx = W / 2;
+      ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(20, cy); ctx.lineTo(W - 20, cy); ctx.stroke();
+      // Convex lens
+      ctx.strokeStyle = '#60a5fa'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.ellipse(lx, cy, 12, 85, 0, 0, Math.PI * 2); ctx.stroke();
+      const ox = lx - Math.min(200, Math.max(55, v1 * 65));
+      const fDist = Math.max(40, v2 * 45);
+      // Object arrow
+      ctx.strokeStyle = '#facc15'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(ox, cy); ctx.lineTo(ox, cy - 46); ctx.stroke();
+      // Rays
+      ctx.strokeStyle = '#34d399'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(ox, cy - 46); ctx.lineTo(lx, cy - 46); ctx.lineTo(lx + fDist * 1.8, cy + 36); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(ox, cy - 46); ctx.lineTo(lx + fDist * 1.8, cy + 36); ctx.stroke();
+      ctx.fillStyle = '#93c5fd'; ctx.font = '11px sans-serif'; ctx.fillText('F', lx + fDist - 3, cy + 16);
+    } else if (activeSim === 'chem') {
+      const speed = v1 * 0.9;
+      for (let i = 0; i < 8; i++) {
+        const px = 70 + ((i * 58 + tick * 42 * speed) % (W - 140));
+        const py = 70 + Math.sin(tick * 2 + i) * 58 + (i % 2) * 40;
+        ctx.fillStyle = i % 2 === 0 ? '#38bdf8' : '#10b981';
+        ctx.beginPath(); ctx.arc(px, py, 12, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#0f172a'; ctx.font = 'bold 10px sans-serif';
+        ctx.fillText(i % 2 === 0 ? 'A' : 'B', px - 4, py + 4);
+      }
+      ctx.fillStyle = '#f8fafc'; ctx.font = 'bold 13px sans-serif';
+      ctx.fillText('A + B -> AB  (Active Particle Collision)', 135, 34);
+    } else if (activeSim === 'concept') {
+      const boxes = (activeMagicBookState.data?.sections || []).slice(0, 3).map(s => s.heading);
+      const labels = boxes.length ? boxes : [chTitle.replace(/^\d+:\s*/, '').slice(0, 22), 'Core Evidence', 'Exam Answer'];
+      const focusIdx = Math.min(labels.length - 1, Math.max(0, Math.round(v1) - 1));
+      labels.forEach((lbl, idx) => {
+        const bx = 36 + idx * 160, by = 92;
+        const active = idx === focusIdx;
+        ctx.fillStyle = active ? 'rgba(16,185,129,0.22)' : 'rgba(56,189,248,0.12)';
+        ctx.strokeStyle = active ? '#10b981' : '#38bdf8';
+        ctx.lineWidth = active ? 2.5 : 1.5;
+        ctx.beginPath(); ctx.roundRect(bx, by, 134, 86, 10); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#f8fafc'; ctx.font = 'bold 11.5px sans-serif';
+        ctx.fillText(String(lbl).slice(0, 17), bx + 10, by + 48);
+        if (idx < labels.length - 1) {
+          ctx.strokeStyle = '#94a3b8'; ctx.beginPath(); ctx.moveTo(bx + 136, by + 43); ctx.lineTo(bx + 158, by + 43); ctx.stroke();
+        }
+      });
+    } else {
+      const cy = H / 2, cx = 92;
+      const amp = Math.min(82, 26 * v1);
+      ctx.strokeStyle = 'rgba(96,165,250,0.45)'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(cx, cy, amp, 0, Math.PI * 2); ctx.stroke();
+      const ang = tick * v2 * 1.4;
+      const px = cx + Math.cos(ang) * amp, py = cy - Math.sin(ang) * amp;
+      ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.arc(px, py, 6, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(250,204,21,0.4)'; ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(195, py); ctx.stroke();
+      // 3D-layered Sine Wave
+      ctx.strokeStyle = '#34d399'; ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      for (let x = 0; x <= 290; x += 3) {
+        const wy = cy - Math.sin(ang - x * 0.03 * v2) * amp;
+        if (x === 0) ctx.moveTo(195 + x, wy); else ctx.lineTo(195 + x, wy);
+      }
+      ctx.stroke();
+    }
+
+    window._synapseLabRaf = requestAnimationFrame(drawFrame);
+  };
+  drawFrame();
+}
+
+async function renderMagicSolutionsView() {
+  const body = document.getElementById('magicBookBody');
+  if (!body) return;
+  const opts = activeMagicBookState.options || {};
+  const bookTitle = activeMagicBookState.bookTitle || 'NCERT Book';
+  const chTitle = activeMagicBookState.chapterTitle || bookTitle;
+
+  let solData = activeMagicBookState.solutionsData;
+  if (!solData || solData._key !== `${bookTitle}|${chTitle}`) {
+    body.innerHTML = `<div class="magic-loading-state"><span class="thinking-shimmer-dot"></span><span>Preparing formal exam-format NCERT solutions for ${escapeHtml(chTitle)}...</span></div>`;
+    try {
+      const r = await fetch('/api/ncert/chapter-solutions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          bookTitle,
+          chapterTitle: chTitle,
+          className: opts.className || 'Class 10',
+          classNum: opts.classNum || '',
+          pdfFile: opts.pdfFile || '',
+          language: opts.language || 'en'
+        })
+      });
+      solData = await r.json();
+      solData._key = `${bookTitle}|${chTitle}`;
+      activeMagicBookState.solutionsData = solData;
+    } catch (e) {
+      solData = { formalSolutions: [], rawExercises: [] };
+    }
+  }
+
+  const formalList = Array.isArray(solData.formalSolutions) ? solData.formalSolutions : [];
+  const rawList = Array.isArray(solData.rawExercises) ? solData.rawExercises : [];
+
+  const formatSolPlain = (s) => [
+    `Question: ${s.question}`,
+    s.conceptOrGiven ? `Given / Concept: ${s.conceptOrGiven}` : '',
+    s.formulaOrRule ? `Formula / Rule: ${s.formulaOrRule}` : '',
+    Array.isArray(s.steps) && s.steps.length ? `Answer Steps:\n${s.steps.map((st, idx) => `${idx + 1}. ${st}`).join('\n')}` : '',
+    s.conclusion ? `Conclusion: ${s.conclusion}` : ''
+  ].filter(Boolean).join('\n\n');
+
+  const cardsHtml = formalList.map((s, idx) => {
+    const plainText = formatSolPlain(s);
+    const stepsHtml = Array.isArray(s.steps) && s.steps.length
+      ? `<ol class="sol-exam-steps">${s.steps.map(st => `<li>${escapeHtml(cleanNotebookMath(st))}</li>`).join('')}</ol>`
+      : '';
+    return `
+      <div class="solution-ex-card formal-exam-card">
+        <div class="magic-sec-head">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span class="sol-nb-tag">${escapeHtml(s.qNo || `Q${idx + 1}`)}</span>
+            <span class="vault-cat-badge">${escapeHtml(s.marks || '3 Marks')}</span>
+            <span style="font-size:11.5px;color:var(--text-muted);">${escapeHtml(s.sourceType || 'NCERT Exam Format')}</span>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="btn-magic-mini-copy sol-copy-btn" data-solidx="${idx}">Copy</button>
+            <button type="button" class="btn-magic-mini-copy sol-save-btn" data-solidx="${idx}">Save Note</button>
+          </div>
+        </div>
+        <p class="sol-exam-question">${escapeHtml(cleanNotebookMath(s.question || ''))}</p>
+        ${(s.leftMath || s.rightExplain) ? `
+          <div class="topic-split-grid" style="margin-bottom:8px;">
+            <div class="topic-left-math">
+              <span class="topic-col-kicker">Math / Working</span>
+              <div class="topic-math-code">${escapeHtml(cleanNotebookMath(s.leftMath || s.formulaOrRule || ''))}</div>
+            </div>
+            <div class="topic-right-explain">
+              <span class="topic-col-kicker">Explanation &amp; Result</span>
+              <p>${escapeHtml(cleanNotebookMath(s.rightExplain || s.conclusion || ''))}</p>
+            </div>
+          </div>` : ''}
+        <div class="sol-exam-sheet">
+          ${s.conceptOrGiven ? `<div class="sol-sheet-row"><strong>Given / Concept:</strong> <span>${escapeHtml(cleanNotebookMath(s.conceptOrGiven))}</span></div>` : ''}
+          ${s.formulaOrRule ? `<div class="sol-sheet-row"><strong>Formula / Rule:</strong> <code>${escapeHtml(cleanNotebookMath(s.formulaOrRule))}</code></div>` : ''}
+          ${stepsHtml}
+          ${s.conclusion ? `<div class="sol-sheet-conclusion"><strong>Conclusion:</strong> ${escapeHtml(cleanNotebookMath(s.conclusion))}</div>` : ''}
+        </div>
+      </div>`;
+  }).join('');
+
+  const rawHtml = rawList.length
+    ? `<details class="sol-raw-ref-details">
+         <summary>Original Textbook Exercise Reference (${rawList.length})</summary>
+         <div class="solutions-ex-list" style="margin-top:10px;">
+           ${rawList.map((ex, i) => `
+             <div class="solution-ex-card">
+               <strong>${escapeHtml(ex.exerciseTitle || `Exercise ${i + 1}`)}</strong>
+               ${ex.plainText ? `<div class="solution-ex-text">${escapeHtml(ex.plainText).replace(/\n/g, '<br>')}</div>` : ''}
+               ${(ex.images && ex.images.length) ? `<div class="solution-ex-imgs">${ex.images.slice(0, 3).map(imgUrl => `<img src="${escapeHtml(imgUrl)}" alt="NCERT Solution Page" loading="lazy">`).join('')}</div>` : ''}
+             </div>`).join('')}
+         </div>
+       </details>`
+    : '';
+
+  const pyqList = Array.isArray(solData.pyqs) && solData.pyqs.length
+    ? solData.pyqs
+    : (Array.isArray(activeMagicBookState.data?.pyqs) ? activeMagicBookState.data.pyqs : []);
+
+  const pyqsHtml = pyqList.length
+    ? `<div class="pyq-bank-section" style="margin-top:8px;">
+         <div class="pyq-bank-title">Previous Year Exam Questions (${escapeHtml(chTitle.replace(/^\d+:\s*/, ''))})</div>
+         <div class="solutions-ex-list">
+           ${pyqList.map((pq, pIdx) => `
+             <div class="solution-ex-card formal-exam-card">
+               <div class="magic-sec-head">
+                 <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                   <span class="sol-nb-tag">${escapeHtml(pq.year || 'CBSE PYQ')}</span>
+                   <span class="vault-cat-badge">${escapeHtml(String(pq.marks || 3))} Marks</span>
+                 </div>
+               </div>
+               <p class="sol-exam-question">${escapeHtml(cleanNotebookMath(pq.question || ''))}</p>
+               <div class="topic-split-grid">
+                 <div class="topic-left-math">
+                   <span class="topic-col-kicker">Formula / Working</span>
+                   <div class="topic-math-code">${escapeHtml(cleanNotebookMath(pq.leftMath || pq.formalAnswer || ''))}</div>
+                 </div>
+                 <div class="topic-right-explain">
+                   <span class="topic-col-kicker">Explanation &amp; Exam Answer</span>
+                   <p>${escapeHtml(cleanNotebookMath(pq.rightExplain || pq.formalAnswer || ''))}</p>
+                 </div>
+               </div>
+             </div>
+           `).join('')}
+         </div>
+       </div>`
+    : '';
+
+  body.innerHTML = `<div class="solutions-ex-list">${cardsHtml}${pyqsHtml}${rawHtml}</div>`;
+
+  body.querySelectorAll('.sol-copy-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const item = formalList[parseInt(btn.dataset.solidx, 10)];
+      if (!item) return;
+      navigator.clipboard?.writeText(formatSolPlain(item)).catch(() => {});
+      btn.textContent = 'Copied ✓';
+      setTimeout(() => { btn.textContent = 'Copy'; }, 1400);
+    });
+  });
+
+  body.querySelectorAll('.sol-save-btn').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const item = formalList[parseInt(btn.dataset.solidx, 10)];
+      if (!item) return;
+      await saveStructuredNote({
+        title: `${chTitle.replace(/^\d+:\s*/, '').slice(0, 24)} · ${item.qNo || 'Q'}`,
+        content: formatSolPlain(item),
+        tag: detectSubjectFromText(`${activeMagicBookState.bookTitle} ${chTitle}`),
+        noteType: 'Solved Q&A',
+        book: activeMagicBookState.bookTitle || '',
+        chapter: chTitle || '',
+        className: activeMagicBookState.options?.className || activeVaultClass
+      });
+      btn.textContent = 'Saved ✓';
+      showToast('Exam solution saved to Notes!', 'success');
+    });
+  });
+}
+
+window.switchMagicStudioSubTab = function (tabName = 'studio') {
+  if (tabName !== 'visual' && window._synapseLabRaf) {
+    cancelAnimationFrame(window._synapseLabRaf);
+    window._synapseLabRaf = null;
+  }
+  const body = document.getElementById('magicBookBody');
+  const shell = document.querySelector('.magic-book-shell');
+  body?.classList.toggle('is-reading-book', tabName === 'textbook');
+  shell?.classList.toggle('reading-mode', tabName === 'textbook');
+  shell?.classList.toggle('notes-mode', tabName === 'studio');
+
+  activeMagicBookState.activeSubTab = tabName;
+  document.querySelectorAll('#magicStudioTabs .studio-tab-btn').forEach(b => {
+    b.classList.toggle('active', b.dataset.st === tabName);
+  });
+  if (tabName === 'studio') {
+    if (!activeMagicBookState.data) {
+      if (body) body.innerHTML = `<div class="magic-loading-state"><span class="thinking-shimmer-dot"></span><span>Preparing chapter study notes...</span></div>`;
+      return;
+    }
+    renderMagicStudioView();
+  }
+  else if (tabName === 'textbook') renderMagicTextbookView();
+  else if (tabName === 'visual') renderVisualLabAndGameView();
+  else if (tabName === 'solutions') renderMagicSolutionsView();
+};
+
+function renderMagicBookContent(data) {
+  activeMagicBookState.data = data;
+  if (activeMagicBookState.activeSubTab === 'studio') {
+    switchMagicStudioSubTab('studio');
+  } else if (activeMagicBookState.activeSubTab === 'visual') {
+    renderVisualLabAndGameView();
   }
 }
 
-// Initialize Auth, Pro UI, and first-time check on page load
-updateAuthUI();
-updateProUI();
-checkFirstTimeUser();
+window.openMagicBook = async function (bookTitle, chapterTitle, chapters = [], bookUrl = '', options = {}) {
+  const modal = document.getElementById('magicBookModal');
+  const badgeEl = document.getElementById('magicBookBadge');
+  const chSelect = document.getElementById('magicChapterSelect');
+  const prevChBtn = document.getElementById('magicPrevChBtn');
+  const nextChBtn = document.getElementById('magicNextChBtn');
+  const body = document.getElementById('magicBookBody');
+  if (!modal || !body) return;
+
+  window.speechSynthesis?.cancel?.();
+  if (typeof recordStudyProgress === 'function') {
+    recordStudyProgress({ bookTitle, chapterTitle });
+  }
+  const hasPdfBook = Boolean((options.pdfUrl || bookUrl || '').startsWith('/api/ncert/pdf'));
+  const hasSubjectVisuals = /\b(?:math|maths|physics|chemistry|biology|science|geography|economics|computer|accountancy|ganit|गणित|विज्ञान|भौतिकी|रसायन|जीव)\b/i.test(`${bookTitle} ${chapterTitle}`);
+  const bookTabBtn = document.querySelector('#magicStudioTabs .studio-tab-btn[data-st="textbook"]');
+  const visTabBtn = document.querySelector('#magicStudioTabs .studio-tab-btn[data-st="visual"]');
+  if (bookTabBtn) bookTabBtn.style.display = hasPdfBook ? '' : 'none';
+  if (visTabBtn) visTabBtn.style.display = hasSubjectVisuals ? '' : 'none';
+
+  let initialTab = options.initialSubTab || (hasPdfBook ? 'textbook' : 'solutions');
+  if (initialTab === 'textbook' && !hasPdfBook) initialTab = 'solutions';
+  if (initialTab === 'visual' && !hasSubjectVisuals) initialTab = 'studio';
+  if (initialTab === 'examiner') initialTab = 'solutions';
+
+  activeMagicBookState = {
+    bookTitle, chapterTitle, chapters, bookUrl, options,
+    data: null, textbookData: null, solutionsData: null,
+    activeSubTab: initialTab,
+    solvedCount: 0, totalPractice: 0
+  };
+  if (badgeEl) badgeEl.textContent = bookTitle;
+
+  const normalizedChapters = (chapters || []).map(ch =>
+    typeof ch === 'string' ? { title: ch, pdfFile: '', pdfUrl: '' } : ch
+  );
+
+  if (chSelect) {
+    chSelect.innerHTML = normalizedChapters.map((c, idx) =>
+      `<option value="${idx}" ${c.title === chapterTitle ? 'selected' : ''}>${escapeHtml(c.title)}</option>`
+    ).join('');
+    chSelect.onchange = () => {
+      const picked = normalizedChapters[parseInt(chSelect.value, 10)];
+      if (picked) {
+        openMagicBook(bookTitle, picked.title, chapters, picked.pdfUrl || bookUrl, {
+          ...options,
+          initialSubTab: activeMagicBookState.activeSubTab,
+          pdfFile: picked.pdfFile || ''
+        });
+      }
+    };
+  }
+
+  const curIdx = Math.max(0, normalizedChapters.findIndex(c => c.title === chapterTitle));
+  if (prevChBtn) {
+    prevChBtn.disabled = curIdx <= 0;
+    prevChBtn.onclick = () => {
+      const prev = normalizedChapters[curIdx - 1];
+      if (prev) openMagicBook(bookTitle, prev.title, chapters, prev.pdfUrl || bookUrl, {
+        ...options,
+        initialSubTab: activeMagicBookState.activeSubTab,
+        pdfFile: prev.pdfFile || ''
+      });
+    };
+  }
+  if (nextChBtn) {
+    nextChBtn.disabled = curIdx >= normalizedChapters.length - 1;
+    nextChBtn.onclick = () => {
+      const nxt = normalizedChapters[curIdx + 1];
+      if (nxt) openMagicBook(bookTitle, nxt.title, chapters, nxt.pdfUrl || bookUrl, {
+        ...options,
+        initialSubTab: activeMagicBookState.activeSubTab,
+        pdfFile: nxt.pdfFile || ''
+      });
+    };
+  }
+
+  modal.classList.remove('hidden');
+  if (initialTab === 'textbook') {
+    switchMagicStudioSubTab('textbook');
+  } else {
+    document.querySelectorAll('#magicStudioTabs .studio-tab-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.st === initialTab);
+    });
+    body.innerHTML = `<div class="magic-loading-state"><span class="thinking-shimmer-dot"></span><span>Opening chapter notes...</span></div>`;
+  }
+
+  try {
+    const res = await fetch('/api/book/studio', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        bookTitle,
+        chapterTitle,
+        className: options.className || '',
+        classNum: options.classNum || '',
+        pdfFile: options.pdfFile || '',
+        language: options.language || 'en',
+        mode: options.mode || 'study',
+        sourceContent: options.sourceContent || ''
+      })
+    });
+    const data = await res.json();
+    renderMagicBookContent(data);
+  } catch (err) {
+    if (activeMagicBookState.activeSubTab === 'studio') {
+      body.innerHTML = `<div class="magic-loading-state">Could not load chapter notes right now. Try switching to Book pages or another chapter.</div>`;
+    }
+  }
+};
+
+function initMagicBookModal() {
+  const modal = document.getElementById('magicBookModal');
+  document.getElementById('closeMagicBookModal')?.addEventListener('click', () => {
+    window.speechSynthesis?.cancel?.();
+    modal?.classList.add('hidden');
+  });
+  document.addEventListener('keydown', (e) => {
+    if (typeof window._activeBookKeyHandler === 'function') window._activeBookKeyHandler(e);
+    if (e.key === 'Escape' && modal && !modal.classList.contains('hidden')) {
+      window.speechSynthesis?.cancel?.();
+      modal.classList.add('hidden');
+    }
+  });
+  document.querySelectorAll('#magicStudioTabs .studio-tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      switchMagicStudioSubTab(btn.dataset.st || 'studio');
+    });
+  });
+
+  document.getElementById('magicAskCoachBtn')?.addEventListener('click', () => {
+    openBooksCoachDrawer({
+      className: activeMagicBookState.options?.className || activeVaultClass,
+      bookTitle: activeMagicBookState.bookTitle,
+      chapterTitle: activeMagicBookState.chapterTitle,
+      excerpt: activeMagicBookState.data?.pdfMeta?.textExcerpt || ''
+    });
+  });
+
+  document.getElementById('magicAudioBtn')?.addEventListener('click', () => {
+    const d = activeMagicBookState.data;
+    if (!d) return;
+    if (window.speechSynthesis?.speaking) {
+      window.speechSynthesis.cancel();
+      const btn = document.getElementById('magicAudioBtn');
+      const inBtn = document.getElementById('magicInlineSpeakBtn');
+      if (btn) btn.textContent = 'Listen';
+      if (inBtn) inBtn.textContent = 'Play Revision';
+      return;
+    }
+    const scriptText = d.audioScript || `${d.title}. ${d.definition}`;
+    if (!('speechSynthesis' in window)) {
+      showToast('Speech synthesis not supported in this browser.', 'info');
+      return;
+    }
+    const utter = new SpeechSynthesisUtterance(scriptText);
+    utter.lang = /[\u0900-\u097F]/.test(scriptText) ? 'hi-IN' : 'en-IN';
+    utter.rate = 0.98;
+    const btn = document.getElementById('magicAudioBtn');
+    const inBtn = document.getElementById('magicInlineSpeakBtn');
+    if (btn) btn.textContent = 'Stop';
+    if (inBtn) inBtn.textContent = 'Stop';
+    utter.onend = () => {
+      if (btn) btn.textContent = 'Listen';
+      if (inBtn) inBtn.textContent = 'Play Revision';
+    };
+    window.speechSynthesis.speak(utter);
+  });
+
+  document.getElementById('magicAskChatBtn')?.addEventListener('click', () => {
+    const ch = activeMagicBookState.chapterTitle || activeMagicBookState.bookTitle;
+    const bk = activeMagicBookState.bookTitle;
+    window.speechSynthesis?.cancel?.();
+    modal?.classList.add('hidden');
+    switchTab('tab-chat');
+    if (userInput && chatForm) {
+      userInput.value = `From ${bk} (${ch}): solve 2 exam questions step-by-step with formula and explain common student traps simply.`;
+      chatForm.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+    }
+  });
+
+  const formatAllChapterNotes = () => {
+    const d = activeMagicBookState.data;
+    if (!d) return '';
+    const secText = (d.sections || []).map((s, i) => `${i + 1}. ${s.heading}\n${s.explanation}${s.formula ? `\nFormula: ${s.formula}` : ''}`).join('\n\n');
+    const trapText = (d.keyTraps || []).length ? `\n\nExam Traps:\n- ${d.keyTraps.join('\n- ')}` : '';
+    return `Definition:\n${d.definition}\n\n${secText}${trapText}`;
+  };
+
+  document.getElementById('magicCopyAllBtn')?.addEventListener('click', () => {
+    const text = formatAllChapterNotes();
+    if (!text) return;
+    navigator.clipboard?.writeText(text).catch(() => {});
+    showToast('All chapter notes & formulas copied!', 'success', '📋');
+  });
+
+  document.getElementById('magicSaveNoteBtn')?.addEventListener('click', async () => {
+    const content = formatAllChapterNotes();
+    if (!content) return;
+    const noteTitle = `${activeMagicBookState.chapterTitle || activeMagicBookState.bookTitle}`;
+    await saveStructuredNote({
+      title: noteTitle.slice(0, 56),
+      content,
+      tag: detectSubjectFromText(`${activeMagicBookState.bookTitle} ${noteTitle}`),
+      noteType: 'Book Notes',
+      book: activeMagicBookState.bookTitle || '',
+      chapter: activeMagicBookState.chapterTitle || '',
+      className: activeMagicBookState.options?.className || activeVaultClass
+    });
+    showToast(`Saved "${noteTitle}" to Notes!`, 'success', '📝');
+  });
+
+  document.getElementById('magicExportPdfBtn')?.addEventListener('click', async () => {
+    const d = activeMagicBookState.data;
+    if (!d) return;
+    const topicPages = (d.sections || []).map((s, idx) => ({
+      heading: `Topic ${idx + 1}: ${s.heading || 'Concept'}`,
+      question: s.leftMath || s.formula || s.heading || '',
+      solution: s.rightExplain || s.explanation || ''
+    }));
+    const pyqPages = (d.pyqs || d.practice || []).map((q, idx) => ({
+      heading: `${q.year || 'PYQ'} · Q${idx + 1} (${q.marks || '3'} Marks)`,
+      question: q.question || '',
+      solution: [q.leftMath, q.rightExplain, q.formalAnswer, q.solution].filter(Boolean).join('\n\n')
+    }));
+    const pages = [...topicPages, ...pyqPages];
+    if (!pages.length) return;
+    const pdfPayload = {
+      title: `${activeMagicBookState.chapterTitle} — Topic Notes & PYQs`,
+      filename: `${(activeMagicBookState.chapterTitle || 'chapter').toLowerCase().replace(/[^a-z0-9]+/g, '_')}_notes.pdf`,
+      pages
+    };
+    const res = await fetch('/api/export/pdf', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(pdfPayload)
+    });
+    if (res.ok) {
+      const blob = await res.blob();
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = pdfPayload.filename;
+      a.click();
+      showToast(`Exported ${pdfPayload.filename}!`, 'success', '📄');
+    }
+  });
+
+  document.getElementById('magicFinishBtn')?.addEventListener('click', async () => {
+    const d = activeMagicBookState.data;
+    const noteTitle = activeMagicBookState.chapterTitle || activeMagicBookState.bookTitle;
+    if (d) {
+      await fetch('/api/notes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: noteTitle.slice(0, 40), content: formatAllChapterNotes() })
+      }).catch(() => {});
+      await fetch('/api/tasks', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: `Revise ${noteTitle} notes`, category: 'Study' })
+      }).catch(() => {});
+      fetchNotes();
+      fetchTasks();
+    }
+    if (typeof awardStudyReward === 'function') {
+      awardStudyReward({ xp: 25, bonusCredits: 10, reason: `${noteTitle} Completed` });
+    }
+    if (typeof launchConfettiBurst === 'function') launchConfettiBurst();
+    modal?.classList.add('hidden');
+    showToast(`Finished "${noteTitle}"! Saved to Notes & Tasks.`, 'success', '🎉', 3500);
+  });
+}
+
+initMagicBookModal();
+
 

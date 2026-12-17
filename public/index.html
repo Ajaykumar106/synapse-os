@@ -2,7 +2,7 @@
 <html lang="en" data-theme="light">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Synapse OS — AI Study Coach & Focus OS</title>
   <meta name="description" content="100% Offline AI Study Coach, Strict Focus Timer, STEM Knowledge Vault & Daily Discipline OS. Runs entirely on your device — no cloud, no subscriptions.">
   <meta name="application-name" content="Synapse OS">
@@ -17,12 +17,13 @@
   <link rel="icon" type="image/png" sizes="512x512" href="/icon-512.png?v=3.2.6">
   <link rel="icon" type="image/svg+xml" href="/icon.svg?v=3.2.6">
   <link rel="manifest" href="/manifest.json?v=3.2.6">
-  <meta name="theme-color" content="#0d0d0d" media="(prefers-color-scheme: dark)">
-  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
-  <link rel="stylesheet" href="/style.css?v=3.4.0">
+  <meta name="theme-color" content="#111113" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#faf9f5" media="(prefers-color-scheme: light)">
+  <link rel="stylesheet" href="/style.css?v=4.5.0">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js" defer></script>
 </head>
 <body>
   <!-- Ambient Soft Glass Glow Background -->
@@ -35,380 +36,65 @@
   <!-- Universal Modern App Toast System (Replaces browser blocking alert() popups) -->
   <div class="synapse-toast-container" id="synapseToastContainer"></div>
 
-  <!-- Alarm Floating Toast -->
-  <div class="alarm-toast hidden" id="alarmToast">
-    <div class="alarm-toast-inner glass-card">
-      <div class="alarm-bell-icon">🔔</div>
+  <!-- Smart Break Notification & Alarm Toast -->
+  <div class="alarm-toast hidden" id="breakAlarmToast">
+    <div class="alarm-toast-inner glass-card break-toast-inner">
+      <div class="break-bell-svg">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8h1a4 4 0 0 1 0 8h-1"></path><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"></path><line x1="6" y1="1" x2="6" y2="4"></line><line x1="10" y1="1" x2="10" y2="4"></line><line x1="14" y1="1" x2="14" y2="4"></line></svg>
+      </div>
       <div class="alarm-text-block">
-        <span class="alarm-alert-tag">⏰ Reminder Due</span>
-        <strong id="alarmMessage">Reminder alert</strong>
+        <span class="alarm-alert-tag" id="breakAlarmTag">Break Recommended</span>
+        <strong id="breakAlarmTitle">Nice work! Take a 5-min brain reset.</strong>
+        <span class="break-alarm-sub" id="breakAlarmSub">Stand up, stretch, hydrate, and come back fresh.</span>
       </div>
       <div class="alarm-btn-group">
-        <button class="btn-subtle" id="alarmSnoozeBtn">Snooze 5m</button>
-        <button class="btn-primary-sm" id="alarmDismissBtn">Dismiss</button>
+        <button type="button" class="btn-primary-sm" id="startBreakTimerBtn">Start 5m Break</button>
+        <button type="button" class="btn-subtle" id="dismissBreakBtn">Keep Studying</button>
       </div>
     </div>
   </div>
 
-  <!-- Gemini Live Voice Chat Modal -->
-  <div class="modal-backdrop hidden" id="voiceLiveModal">
-    <div class="voice-live-card glass-card">
-      <div class="voice-live-header">
-        <div class="voice-live-brand">
-          <span class="live-dot-pulse">🟢</span>
-          <strong>Synapse Live</strong>
-          <span class="live-sub-tag">Hands-Free Conversational Voice</span>
+
+
+
+
+  <!-- Distraction-Free Book Reader & Practice Studio Modal -->
+  <div class="modal-backdrop hidden" id="magicBookModal">
+    <div class="modal-card glass-card magic-book-shell">
+      <div class="magic-topbar">
+        <div class="magic-topbar-left">
+          <button type="button" class="btn-book-back" id="closeMagicBookModal" title="Back to Books">← Back</button>
+          <span class="magic-book-badge" id="magicBookBadge">NCERT BOOK</span>
+          <div class="magic-ch-nav">
+            <button type="button" class="btn-ch-step" id="magicPrevChBtn" title="Previous Chapter">‹</button>
+            <select id="magicChapterSelect" class="magic-ch-select" aria-label="Select chapter"></select>
+            <button type="button" class="btn-ch-step" id="magicNextChBtn" title="Next Chapter">›</button>
+          </div>
         </div>
-        <button class="modal-close-btn" id="closeVoiceLiveBtn" title="Exit Voice Session">✕</button>
+        <div class="studio-subtabs" id="magicStudioTabs">
+          <button type="button" class="studio-tab-btn" data-st="textbook">Book</button>
+          <button type="button" class="studio-tab-btn active" data-st="studio">Notes</button>
+          <button type="button" class="studio-tab-btn" data-st="visual">Visuals</button>
+          <button type="button" class="studio-tab-btn" data-st="solutions">Solutions</button>
+        </div>
+        <div class="magic-topbar-actions">
+          <button type="button" class="btn-magic-tool" id="magicAskCoachBtn">Ask Coach</button>
+          <button type="button" class="btn-magic-tool studio-only-btn" id="magicAudioBtn">Listen</button>
+          <button type="button" class="btn-magic-tool studio-only-btn" id="magicCopyAllBtn">Copy</button>
+          <button type="button" class="btn-magic-tool studio-only-btn" id="magicSaveNoteBtn">Save</button>
+          <button type="button" class="btn-magic-tool studio-only-btn" id="magicExportPdfBtn">PDF</button>
+          <button type="button" class="btn-magic-finish" id="magicFinishBtn">Done</button>
+        </div>
       </div>
-
-      <!-- Glowing Animated Neural Orb -->
-      <div class="voice-orb-container" id="voiceOrbContainer">
-        <div class="voice-orb-halo"></div>
-        <div class="voice-orb-core" id="voiceOrbCore">
-          <!-- Sleek Modern Neural Waveform Spectrum -->
-          <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
-            <line x1="12" y1="2" x2="12" y2="22"></line>
-            <line x1="8" y1="6" x2="8" y2="18"></line>
-            <line x1="16" y1="6" x2="16" y2="18"></line>
-            <line x1="4" y1="10" x2="4" y2="14"></line>
-            <line x1="20" y1="10" x2="20" y2="14"></line>
-          </svg>
-        </div>
-        <div class="voice-soundwaves hidden" id="voiceSoundwaves">
-          <span class="wave-bar"></span>
-          <span class="wave-bar"></span>
-          <span class="wave-bar"></span>
-          <span class="wave-bar"></span>
-          <span class="wave-bar"></span>
-        </div>
-      </div>
-
-      <!-- Status indicator & Subtitles -->
-      <div class="voice-status-box">
-        <span class="voice-status-pill" id="voiceStatusPill">Listening to you...</span>
-        <p class="voice-transcript-user" id="voiceTranscriptUser">Listening... speak naturally in English, Hindi, or Hinglish.</p>
-        <p class="voice-transcript-ai" id="voiceTranscriptAi"></p>
-      </div>
-
-      <!-- Live Voice Controls -->
-      <div class="voice-live-controls">
-        <button type="button" class="btn-voice-ctrl" id="voiceMuteToggleBtn" title="Mute / Pause mic">
-          <span id="voiceMuteIcon">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <line x1="1" y1="1" x2="23" y2="23"></line>
-              <path d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V4a3 3 0 0 0-5.94-.6"></path>
-              <path d="M17 16.95A7 7 0 0 1 5 12v-2m14 0v2a7 7 0 0 1-.11 1.23"></path>
-              <line x1="12" y1="19" x2="12" y2="23"></line>
-              <line x1="8" y1="23" x2="16" y2="23"></line>
-            </svg>
-          </span>
-          <span id="voiceMuteText">Mute</span>
-        </button>
-        <button type="button" class="btn-voice-ctrl btn-voice-stop" id="voiceInterruptBtn" title="Stop Speaking">
-          <span>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
-              <rect x="5" y="5" width="14" height="14" rx="2"></rect>
-            </svg>
-          </span>
-          <span>Interrupt</span>
-        </button>
-        <button type="button" class="btn-voice-ctrl btn-voice-exit" id="voiceExitBtn" title="End Session">
-          <span>✕</span>
-          <span>End Live</span>
-        </button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Synapse Pro Pricing & Payment Modal (Monthly ₹99 / $0.99 & Lifetime ₹249 / $1.99) -->
-  <div class="modal-backdrop hidden" id="proModal">
-    <div class="modal-card glass-card pro-modal-card">
-      <div class="modal-header">
-        <div class="pro-badge-head">
-          <span class="pro-crown">👑</span>
-          <div>
-            <h3>Synapse Pro Pass</h3>
-            <span class="pro-sub">Choose your plan • 100% Offline AI • Cancel anytime</span>
-          </div>
-        </div>
-        <button class="modal-close-btn" id="closeProModal" title="Close">✕</button>
-      </div>
-
-      <div class="modal-body pro-modal-body">
-        <!-- Pro Plan Selection Cards (Monthly vs Lifetime) -->
-        <div class="pro-plans-grid">
-          <!-- Plan A: Monthly Plan -->
-          <div class="pro-plan-card" id="planMonthlyCard" data-plan="monthly">
-            <div class="plan-header">
-              <span class="plan-type-tag">FLEXIBLE</span>
-              <h4 class="plan-title">Monthly Pro</h4>
-              <p class="plan-desc">Full Cloud & Web AI access for quick revision</p>
-            </div>
-            <div class="plan-price-block">
-              <div class="plan-price-main">
-                <span class="currency-sym">₹</span>
-                <span class="price-val">99</span>
-                <span class="price-cycle">/ month</span>
-              </div>
-              <span class="price-alt-sub">or $0.99 USD / mo</span>
-            </div>
-            <ul class="plan-perks-list">
-              <li>✓ Unlimited High-Speed Cloud AI</li>
-              <li>✓ AI Photo Doubt Solver</li>
-              <li>✓ Daily Study Routine Builder</li>
-              <li>✓ Cancel anytime with 1 tap</li>
-            </ul>
-            <button type="button" class="btn-select-plan" id="selectMonthlyBtn">
-              Select Monthly (₹99)
-            </button>
-          </div>
-
-          <!-- Plan B: Lifetime VIP Pass (Featured) -->
-          <div class="pro-plan-card featured-lifetime active" id="planLifetimeCard" data-plan="lifetime">
-            <div class="plan-popular-pill">🔥 BEST VALUE • SAVE 80%</div>
-            <div class="plan-header">
-              <span class="plan-type-tag gold">LIFETIME VIP</span>
-              <h4 class="plan-title">Lifetime Pass</h4>
-              <p class="plan-desc">Pay once, own forever on phone & PC</p>
-            </div>
-            <div class="plan-price-block">
-              <span class="price-strikethrough-tag">₹999</span>
-              <div class="plan-price-main">
-                <span class="currency-sym">₹</span>
-                <span class="price-val">249</span>
-                <span class="price-cycle">one-time</span>
-              </div>
-              <span class="price-alt-sub gold-text">$1.99 USD • Zero Subscriptions</span>
-            </div>
-            <ul class="plan-perks-list">
-              <li>✓ Everything in Monthly Plan</li>
-              <li>✓ <strong>100% Offline AI Brain</strong> (SmolLM2/WebLLM)</li>
-              <li>✓ <strong>Unlimited Photo Doubt Solver</strong></li>
-              <li>✓ STEM Knowledge Vault & Binaural Audio</li>
-              <li>✓ Unlimited Custom Flows & PDF Export</li>
-              <li>✓ Lifetime Free Updates</li>
-            </ul>
-            <button type="button" class="btn-select-plan btn-gold-plan" id="selectLifetimeBtn">
-              Get Lifetime Access ($1.99 / ₹249)
-            </button>
-          </div>
-        </div>
-
-        <!-- Payment Flow Section -->
-        <div class="pro-checkout-section" id="proCheckoutSection">
-          <div class="checkout-tabs-header">
-            <button type="button" class="chk-tab active" data-tab="upi">⚡ UPI Instant (India)</button>
-            <button type="button" class="chk-tab" data-tab="card">💳 Card / International</button>
-            <button type="button" class="chk-tab" data-tab="promo">🎓 Student Promo Code</button>
-          </div>
-
-          <!-- Tab 1: UPI Payment (QR Code & Apps) -->
-          <div class="chk-tab-pane active" id="paneUpi">
-            <div class="upi-pay-container">
-              <div class="upi-qr-box">
-                <div class="qr-placeholder-wrap">
-                  <!-- Clean SVG QR Code Representation -->
-                  <svg class="upi-qr-svg" viewBox="0 0 160 160" width="140" height="140">
-                    <rect width="160" height="160" fill="#ffffff" rx="8"/>
-                    <path fill="#000000" d="M12 12h40v40H12zM20 20v24h24V20H20zm4 4h16v16H24zm84-12h40v40h-40zM116 20v24h24V20h-24zm4 4h16v16h-16zm-96 84h40v40H24zm8 8v24h24v-24H32zm4 4h16v16H36zm44-84h12v12H80zm20 0h12v12h-12zm-32 20h24v12H68zm36 0h16v24h-16zm-48 16h16v16H56zm32 0h16v16H88zm20 8h20v12h-20zm-28 20h12v20H80zm20 0h28v12h-28zm24 16h16v20h-16zm-52 8h16v16H72zm32 8h24v12h-24z"/>
-                  </svg>
-                  <span class="qr-scan-hint">Scan with GPay / PhonePe / Paytm</span>
-                </div>
-              </div>
-
-              <div class="upi-details-col">
-                <div class="upi-id-pill-wrap">
-                  <span class="upi-lbl">Official UPI ID:</span>
-                  <div class="upi-id-copy-row">
-                    <code id="upiIdText">synapse.study@upi</code>
-                    <button type="button" class="btn-copy-upi" id="copyUpiIdBtn" title="Copy UPI ID">📋 Copy</button>
-                  </div>
-                </div>
-
-                <div class="upi-apps-row">
-                  <span class="upi-app-badge">GPay</span>
-                  <span class="upi-app-badge">PhonePe</span>
-                  <span class="upi-app-badge">Paytm</span>
-                  <span class="upi-app-badge">BHIM</span>
-                </div>
-
-                <div class="upi-verify-form">
-                  <label for="upiRefInput">Enter 12-digit UPI Reference / UTR Number:</label>
-                  <div class="upi-input-row">
-                    <input type="text" id="upiRefInput" placeholder="e.g. 432109876543 or TEST" maxlength="24">
-                    <button type="button" class="btn-primary-sm" id="verifyUpiPaymentBtn">Verify & Unlock Pro</button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Tab 2: Card / International / PayPal ($0.99 or $1.99) -->
-          <div class="chk-tab-pane" id="paneCard" style="display: none;">
-            <div class="card-checkout-form">
-              <div class="chk-field">
-                <label>Cardholder Name</label>
-                <input type="text" id="chkCardName" placeholder="Full name on card" value="Student Pro User">
-              </div>
-              <div class="chk-field">
-                <label>Card Number</label>
-                <input type="text" id="chkCardNum" placeholder="•••• •••• •••• 4242" maxlength="19">
-              </div>
-              <div class="chk-row-split">
-                <div class="chk-field">
-                  <label>Expiry (MM/YY)</label>
-                  <input type="text" id="chkCardExp" placeholder="12/28" maxlength="5">
-                </div>
-                <div class="chk-field">
-                  <label>CVV</label>
-                  <input type="password" id="chkCardCvv" placeholder="•••" maxlength="4">
-                </div>
-              </div>
-              <button type="button" class="btn-primary" id="processCardPaymentBtn" style="margin-top: 10px;">
-                💳 Pay & Unlock Synapse Pro
-              </button>
-              <span class="secure-badge-txt">🔒 256-bit Encrypted SSL Mock & Sandbox Checkout</span>
-            </div>
-          </div>
-
-          <!-- Tab 3: Student Promo Code -->
-          <div class="chk-tab-pane" id="panePromo" style="display: none;">
-            <div class="promo-redeem-container">
-              <span class="promo-prompt-text">Have a school, coaching, or VIP coupon code?</span>
-              <div class="promo-input-row">
-                <input type="text" id="proPromoInput" placeholder="Try TOPPER100, SYNAPSEVIP, or AJAY" maxlength="20">
-                <button type="button" id="redeemPromoBtn" class="btn-primary-sm">Redeem Code</button>
-              </div>
-              <div class="promo-hints-row">
-                <span>⚡ Active Free VIP Codes: <code>TOPPER100</code> • <code>SYNAPSEVIP</code> • <code>AJAY</code></span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Pro Active Status Banner (Hidden until unlocked) -->
-        <div class="pro-unlocked-banner hidden" id="proUnlockedBanner">
-          <div class="unlocked-icon">🎉</div>
-          <div class="unlocked-text">
-            <strong>Synapse Pro Pass Active!</strong>
-            <span id="proActivePlanLabel">Lifetime VIP Access Unlocked</span>
-          </div>
+      <div class="magic-book-body" id="magicBookBody">
+        <div class="magic-loading-state">
+          <span class="thinking-shimmer-dot"></span>
+          <span>Opening book...</span>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- Create Custom Workflow Modal -->
-  <div class="modal-backdrop hidden" id="workflowModal">
-    <div class="modal-card glass-card">
-      <div class="modal-header">
-        <h3>⚡ Create Custom Workflow</h3>
-        <button class="modal-close-btn" id="closeWorkflowModal">✕</button>
-      </div>
-      <form id="createWorkflowForm" class="workflow-modal-form">
-        <label>Workflow Name:</label>
-        <input type="text" id="newWfNameInput" placeholder="e.g. UPSC Prelims Sprint, Finals Week..." required>
-        <label>Template Foundation:</label>
-        <select id="newWfTemplateSelect" class="glass-select">
-          <option value="exam-grind">⚡ Competitive Exam Grind (6h Deep)</option>
-          <option value="monk-mode">🧘 Monk Mode & Digital Detox</option>
-          <option value="dev-focus">💻 Developer & Problem Solving</option>
-          <option value="standard-daily">🌅 Balanced Day & Habit Stacking</option>
-          <option value="blank">📄 Blank Schedule</option>
-        </select>
-        <div class="form-btn-group" style="margin-top: 14px;">
-          <button type="button" class="btn-subtle" id="cancelWorkflowModalBtn">Cancel</button>
-          <button type="submit" class="btn-primary">Create & Customize</button>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  <!-- AI Engine Architecture & Provider Settings Modal (Student-Friendly & Clean) -->
-  <div class="modal-backdrop hidden" id="aiEngineModal">
-    <div class="modal-card glass-card" style="max-width: 480px;">
-      <div class="modal-header">
-        <div style="display: flex; align-items: center; gap: 8px;">
-          <span style="font-size: 20px;">🧠</span>
-          <div>
-            <h3 style="margin: 0; font-size: 16px;">AI Study Brain Status</h3>
-            <span style="font-size: 11px; color: var(--text-muted);">Online & 100% Offline (Phone & PC)</span>
-          </div>
-        </div>
-        <button class="modal-close-btn" id="closeAiEngineModal" title="Close">✕</button>
-      </div>
-
-      <div class="ai-engine-body" style="padding: 14px 0; display: flex; flex-direction: column; gap: 12px;">
-        <!-- Status Card -->
-        <div class="engine-status-box" id="engineStatusBox" style="background: var(--glass-inset); border: 1px solid var(--glass-border); border-radius: 12px; padding: 12px 14px; font-size: 12.5px; line-height: 1.5;">
-          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px;">
-            <div style="display: flex; align-items: center; gap: 8px;">
-              <span id="engineActiveDot">🟢</span>
-              <strong id="engineActiveName">Synapse AI Active</strong>
-            </div>
-            <span style="font-size: 10px; font-weight: 700; background: rgba(16, 185, 129, 0.15); color: #10b981; padding: 2px 8px; border-radius: 12px;">Connected</span>
-          </div>
-          <span id="engineActiveDetail" style="color: var(--text-muted); font-size: 11.5px;">Super-fast study help & photo doubts active. Zero wait times.</span>
-        </div>
-
-        <!-- Offline AI Card (Clean & Simple) -->
-        <div class="engine-section" style="border: 1px solid var(--glass-border); border-radius: 12px; padding: 14px; background: rgba(0, 242, 254, 0.03);">
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-            <strong style="font-size: 13.5px; display: flex; align-items: center; gap: 6px;">
-              ✈️ Offline Brain (Airplane Mode)
-            </strong>
-            <span id="webgpuSupportBadge" style="font-size: 10px; font-weight: 700; background: rgba(59, 130, 246, 0.15); color: #3b82f6; padding: 2px 8px; border-radius: 12px;">Supported</span>
-          </div>
-          <p style="font-size: 12px; color: var(--text-muted); margin: 0 0 10px 0; line-height: 1.5;">
-            Phone me internet na ho tab bhi offline study guidance aur doubts solve honge. Full offline AI chatting ke liye ek baar download kar lo (220 MB):
-          </p>
-
-          <div style="display: flex; flex-direction: column; gap: 8px;">
-            <div style="display: flex; gap: 8px; align-items: center;">
-              <select id="webLlmModelSelect" class="glass-select" style="display: none;">
-                <option value="SmolLM2-360M-Instruct-q4f16_1-MLC" selected>Offline Study Brain (220 MB)</option>
-              </select>
-              <button type="button" class="btn-primary-sm" id="downloadWebLlmBtn" style="width: 100%; padding: 10px 14px; border-radius: 10px; background: linear-gradient(135deg, #00f2fe 0%, #4facfe 100%); color: #07090e; font-weight: 700; border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px;">
-                📥 Download Offline AI Brain (220 MB)
-              </button>
-            </div>
-
-            <!-- Download Progress Bar (Hidden by default) -->
-            <div class="webllm-progress-box hidden" id="webLlmProgressBox" style="margin-top: 6px;">
-              <div style="display: flex; justify-content: space-between; font-size: 11px; margin-bottom: 4px;">
-                <span id="webLlmProgressText">Downloading brain weights...</span>
-                <span id="webLlmProgressPercent">0%</span>
-              </div>
-              <div style="height: 6px; border-radius: 3px; background: var(--glass-border); overflow: hidden;">
-                <div id="webLlmProgressBar" style="height: 100%; width: 0%; background: linear-gradient(90deg, #3b82f6, #10b981); transition: width 0.2s ease;"></div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Optional Collapsible Settings (Hidden by default) -->
-        <details style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">
-          <summary style="cursor: pointer; padding: 6px 4px; font-weight: 600; color: var(--text-muted); user-select: none;">⚙️ Custom API Key (Optional)</summary>
-          <div style="margin-top: 8px; padding: 10px; border-radius: 10px; background: var(--glass-inset); border: 1px solid var(--glass-border);">
-            <span style="font-size: 11px; color: var(--text-muted); display: block; margin-bottom: 6px;">App already has built-in free AI. Enter your own Groq key only if you want custom rate limits:</span>
-            <div style="display: flex; gap: 8px;">
-              <input type="password" id="groqApiKeyInput" placeholder="Paste Groq Key (gsk_...)" class="glass-input" style="flex: 1; font-size: 12px; padding: 7px 10px; border-radius: 8px; background: var(--glass-bg); color: var(--text-main); border: 1px solid var(--glass-border);">
-              <button type="button" class="btn-primary-sm" id="saveGroqKeyBtn" style="padding: 7px 14px; font-size: 12px; border-radius: 8px; background: linear-gradient(135deg, #00f2fe 0%, #4facfe 100%); color: #07090e; font-weight: 700; border: none; cursor: pointer;">Save</button>
-            </div>
-            <div id="groqKeyStatus" style="font-size: 11px; margin-top: 5px; color: #10b981; display: none;"></div>
-          </div>
-        </details>
-
-        <div class="form-btn-group" style="margin-top: 4px;">
-          <button type="button" class="btn-primary" id="cancelAiEngineModalBtn" style="width: 100%;">Done ✓</button>
-        </div>
-      </div>
-    </div>
-  </div>
-      </div>
-    </div>
-  </div>
 
   <!-- Strict Anti-Distraction Alert Modal (Fired when user leaves tab/window during focus timer) -->
   <div class="modal-backdrop hidden" id="distractionAlertModal" style="z-index: 99999;">
@@ -443,62 +129,70 @@
       <div class="onboard-step-pane" id="onboardStep1">
         <div class="onboard-hero-center">
           <div class="onboard-avatar-glow">🎓</div>
-          <h2>Welcome to <span class="text-cyan">Synapse OS</span>!</h2>
-          <p>Tera personal AI study partner. Pehle apna naam aur class batao:</p>
+          <h2>Welcome to <span class="text-cyan">Synapse OS</span></h2>
+          <p>Set your name and class (Class 1 to Class 12) for tailored explanations, visuals &amp; NCERT books:</p>
         </div>
 
         <div class="onboard-field-group">
-          <label class="onboard-label">👤 Aapka Naam:</label>
-          <input type="text" id="onboardStudentNameInput" class="onboard-text-input" placeholder="Apna naam likho (e.g. Rahul, Priya)..." maxlength="30">
+          <label class="onboard-label">Your Name:</label>
+          <input type="text" id="onboardStudentNameInput" class="onboard-text-input" placeholder="Enter your name..." maxlength="30">
         </div>
 
         <div class="onboard-field-group">
-          <label class="onboard-label">🎯 Kis class / exam ki preparation kar rahe ho?</label>
+          <label class="onboard-label">Select Your Stage &amp; Exact Class:</label>
           <div class="onboard-grid-options" id="onboardClassGrid">
-            <button type="button" class="onboard-card-select active" data-class="Class 10th Boards">
-              <span class="sel-icon">🎓</span>
+            <button type="button" class="onboard-card-select" data-class="Class 5">
               <div class="sel-info">
-                <strong>Class 10th Boards</strong>
-                <small>Maths, Science & Board Revision</small>
+                <strong>Junior (Class 1 – 5)</strong>
+                <small>Visual basics, Maths, EVS &amp; English</small>
               </div>
             </button>
-            <button type="button" class="onboard-card-select" data-class="Class 9th Foundation">
-              <span class="sel-icon">📚</span>
+            <button type="button" class="onboard-card-select" data-class="Class 8">
               <div class="sel-info">
-                <strong>Class 9th Foundation</strong>
-                <small>Concepts & Strong Basics</small>
+                <strong>Middle (Class 6 – 8)</strong>
+                <small>Foundation Maths, Science &amp; Social</small>
               </div>
             </button>
-            <button type="button" class="onboard-card-select" data-class="Class 11th - 12th">
-              <span class="sel-icon">🚀</span>
+            <button type="button" class="onboard-card-select active" data-class="Class 10">
               <div class="sel-info">
-                <strong>Class 11th - 12th</strong>
-                <small>Physics, Chemistry, Maths & Bio</small>
+                <strong>Secondary (Class 9 – 10)</strong>
+                <small>CBSE Concepts, Visuals &amp; Board PYQs</small>
               </div>
             </button>
-            <button type="button" class="onboard-card-select" data-class="JEE / NEET / CUET">
-              <span class="sel-icon">🎯</span>
+            <button type="button" class="onboard-card-select" data-class="Class 12">
               <div class="sel-info">
-                <strong>JEE / NEET / CUET</strong>
-                <small>Numericals & Speed Practice</small>
+                <strong>Senior (Class 11 – 12)</strong>
+                <small>Physics, Chemistry, Maths, Bio &amp; Commerce</small>
               </div>
             </button>
           </div>
+          <select id="onboardExactClassSelect" class="vault-class-select" style="width:100%;margin-top:8px;height:38px;">
+            <option value="Class 1">Class 1</option>
+            <option value="Class 2">Class 2</option>
+            <option value="Class 3">Class 3</option>
+            <option value="Class 4">Class 4</option>
+            <option value="Class 5">Class 5</option>
+            <option value="Class 6">Class 6</option>
+            <option value="Class 7">Class 7</option>
+            <option value="Class 8">Class 8</option>
+            <option value="Class 9">Class 9</option>
+            <option value="Class 10" selected>Class 10</option>
+            <option value="Class 11">Class 11</option>
+            <option value="Class 12">Class 12</option>
+          </select>
         </div>
 
         <div class="onboard-btn-footer">
-          <button type="button" class="btn-primary-onboard" id="onboardToStep2">
-            Aage Badhein: Subject Chunein →
-          </button>
+          <button type="button" class="btn-primary-onboard" id="onboardToStep2">Next: Subject Focus →</button>
         </div>
       </div>
 
-      <!-- Step 2: Target Subject & Weak Area -->
+      <!-- Step 2: Target Subject -->
       <div class="onboard-step-pane" id="onboardStep2" style="display: none;">
         <div class="onboard-hero-center">
           <div class="onboard-avatar-glow">🎯</div>
-          <h2>Kis subject me sabse zyada marks lane hain?</h2>
-          <p>Synapse is subject ke step-by-step doubts aur revision formulas hamesha ready rakhega:</p>
+          <h2>Main Subject Focus</h2>
+          <p>Choose your primary subject for visual explainers, notes &amp; solved papers:</p>
         </div>
 
         <div class="onboard-grid-options" id="onboardSubjectGrid">
@@ -542,8 +236,8 @@
       <div class="onboard-step-pane" id="onboardStep3" style="display: none;">
         <div class="onboard-hero-center">
           <div class="onboard-avatar-glow">⏱️</div>
-          <h2>Roz kitna ghante padhna chahte ho?</h2>
-          <p>Aapke liye daily task checklist aur focus routine turant taiyar ho jayegi:</p>
+          <h2>Daily Study Target</h2>
+          <p>Choose your daily focus pace — works cleanly for Class 1 to Class 12:</p>
         </div>
 
         <div class="onboard-grid-options" id="onboardGoalGrid">
@@ -572,253 +266,20 @@
 
         <!-- Quick 4 Features Pill Summary -->
         <div class="onboard-features-mini">
-          <div class="mini-feat-pill"><span>🧠</span> AI Doubt Solver</div>
-          <div class="mini-feat-pill"><span>⏱️</span> Strict Focus Timer</div>
-          <div class="mini-feat-pill"><span>📚</span> 50+ Revision Vault</div>
-          <div class="mini-feat-pill"><span>✈️</span> 100% Offline Mode</div>
+          <div class="mini-feat-pill">Doubt Coach</div>
+          <div class="mini-feat-pill">Study Timer</div>
+          <div class="mini-feat-pill">Class 1–12 Books</div>
+          <div class="mini-feat-pill">Notes &amp; PYQs</div>
         </div>
 
         <div class="onboard-btn-footer split">
           <button type="button" class="btn-secondary-onboard" id="onboardBackTo2">← Back</button>
-          <button type="button" class="btn-primary-onboard" id="onboardFinishBtn">
-            🚀 Chalo Padhai Shuru Karte Hain!
-          </button>
+          <button type="button" class="btn-primary-onboard" id="onboardFinishBtn">Start Studying</button>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- Interactive Presentation Slides Walkthrough Modal (For New Users & App Download) -->
-  <div class="modal-backdrop hidden" id="presentationSlidesModal" style="z-index: 999997;">
-    <div class="modal-card glass-card presentation-modal-card">
-      <!-- Slide Top Navigation & Close -->
-      <div class="presentation-header">
-        <div class="pres-indicator-group">
-          <span class="pres-badge">📽️ Synapse OS Tour</span>
-          <span class="pres-slide-tracker" id="presSlideTracker">Slide 1 of 5</span>
-        </div>
-        <button type="button" class="modal-close-btn" id="closePresentationModal" title="Close presentation">✕</button>
-      </div>
-
-      <!-- Slide Deck Viewport -->
-      <div class="presentation-viewport">
-        <!-- Slide 1: Welcome & Meta AI Simplicity -->
-        <div class="pres-slide active" data-slide="1">
-          <div class="pres-slide-inner">
-            <div class="pres-media-box">
-              <div class="pres-emblem-wrap">
-                <div class="pres-glow-ring"></div>
-                <img src="/icon.svg?v=3.2.6" width="90" height="90" alt="Synapse OS" class="pres-logo-img">
-              </div>
-            </div>
-            <div class="pres-content-box">
-              <span class="pres-step-kicker">WELCOME TO SYNAPSE OS</span>
-              <h2 class="pres-headline">Your 24/7 AI Study Partner & Focus OS</h2>
-              <p class="pres-subtext">
-                Designed like Meta AI — conversational, clean, and instant. No heavy boxes, no endless doom-scrolling, and zero distractions.
-              </p>
-              <div class="pres-perks-row">
-                <div class="pres-perk-item">
-                  <span class="p-icon">💬</span>
-                  <div class="p-txt">
-                    <strong>Natural Conversations</strong>
-                    <span>Speaks English, Hindi & Hinglish smoothly</span>
-                  </div>
-                </div>
-                <div class="pres-perk-item">
-                  <span class="p-icon">🛡️</span>
-                  <div class="p-txt">
-                    <strong>Distraction Shield</strong>
-                    <span>Pure study room with zero social media feeds</span>
-                  </div>
-                </div>
-                <div class="pres-perk-item">
-                  <span class="p-icon">🎯</span>
-                  <div class="p-txt">
-                    <strong>Syllabus-Aligned</strong>
-                    <span>Class 9-12 Boards, JEE, NEET & College</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Slide 2: Instant Photo Doubt Solver -->
-        <div class="pres-slide" data-slide="2" style="display: none;">
-          <div class="pres-slide-inner">
-            <div class="pres-media-box">
-              <div class="pres-visual-card">
-                <div class="scanner-mockup">
-                  <div class="scan-laser-beam"></div>
-                  <div class="camera-icon-center">📸</div>
-                  <div class="solved-math-chip">
-                    <span>F = m · a</span>
-                    <small>Step 1: Substitute mass = 2kg...</small>
-                  </div>
-                </div>
-              </div>
-            </div>
-            <div class="pres-content-box">
-              <span class="pres-step-kicker">INSTANT DOUBT SOLVER</span>
-              <h2 class="pres-headline">Snap Any Question, Get Step-by-Step Derivations</h2>
-              <p class="pres-subtext">
-                Never get stuck on physics numericals, chemistry reaction mechanisms, or calculus theorems. Just snap a photo or paste text.
-              </p>
-              <div class="pres-perks-row">
-                <div class="pres-perk-item">
-                  <span class="p-icon">⚡</span>
-                  <div class="p-txt">
-                    <strong>Under 2 Seconds</strong>
-                    <span>High-precision mathematical derivation</span>
-                  </div>
-                </div>
-                <div class="pres-perk-item">
-                  <span class="p-icon">⚠️</span>
-                  <div class="p-txt">
-                    <strong>Common Exam Traps</strong>
-                    <span>Warns you about sign mistakes & unit pitfalls</span>
-                  </div>
-                </div>
-                <div class="pres-perk-item">
-                  <span class="p-icon">📝</span>
-                  <div class="p-txt">
-                    <strong>1-Tap Save to Notes</strong>
-                    <span>Store formulas directly into your offline vault</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Slide 3: Study Flows & Live Streak -->
-        <div class="pres-slide" data-slide="3" style="display: none;">
-          <div class="pres-slide-inner">
-            <div class="pres-media-box">
-              <div class="pres-visual-card">
-                <div class="streak-flame-mockup">
-                  <div class="flame-icon-big">🔥</div>
-                  <div class="flame-count-badge">5 Days Live Streak</div>
-                  <div class="focus-timer-mini-ring">
-                    <span>25:00</span>
-                    <small>Strict Anti-Distraction</small>
-                  </div>
-                </div>
-              </div>
-            </div>
-            <div class="pres-content-box">
-              <span class="pres-step-kicker">DISCIPLINE & HABIT ENGINE</span>
-              <h2 class="pres-headline">Build an Unbreakable Daily Study Habit</h2>
-              <p class="pres-subtext">
-                Study with purpose. The Anti-Distraction Pomodoro automatically pauses if you switch tabs or open social media.
-              </p>
-              <div class="pres-perks-row">
-                <div class="pres-perk-item">
-                  <span class="p-icon">🔥</span>
-                  <div class="p-txt">
-                    <strong>Daily 60m Focus Target</strong>
-                    <span>Lock your streak with just 1 hour of daily study</span>
-                  </div>
-                </div>
-                <div class="pres-perk-item">
-                  <span class="p-icon">🧘</span>
-                  <div class="p-txt">
-                    <strong>Monk Mode & Routines</strong>
-                    <span>Pre-built study workflows for competitive exams</span>
-                  </div>
-                </div>
-                <div class="pres-perk-item">
-                  <span class="p-icon">🎧</span>
-                  <div class="p-txt">
-                    <strong>Offline Focus Beats</strong>
-                    <span>Brown noise & 40Hz Gamma waves (no internet data)</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Slide 4: 100% Offline PWA App -->
-        <div class="pres-slide" data-slide="4" style="display: none;">
-          <div class="pres-slide-inner">
-            <div class="pres-media-box">
-              <div class="pres-visual-card">
-                <div class="phone-pwa-mockup">
-                  <div class="phone-notch"></div>
-                  <div class="airplane-mode-pill">✈️ 100% Offline Active</div>
-                  <div class="phone-app-screen">
-                    <img src="/icon.svg?v=3.2.6" width="48" height="48" alt="Synapse" style="margin-bottom: 8px;">
-                    <strong>Synapse App</strong>
-                    <span style="font-size: 11px; color: #10b981; margin-top: 4px;">PWA Ready</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-            <div class="pres-content-box">
-              <span class="pres-step-kicker">NO INTERNET REQUIRED</span>
-              <h2 class="pres-headline">Works 100% Offline on Android, iOS & PC</h2>
-              <p class="pres-subtext">
-                Install Synapse directly to your home screen. Study on trains, flights, or when your mobile data package ends.
-              </p>
-              <div class="pres-pwa-cta-box">
-                <button type="button" class="btn-install-pwa-action" id="slideInstallPwaBtn">
-                  📲 Install Synapse App (1-Click PWA)
-                </button>
-                <span class="pres-sub-note">Safe • Fast • Uses 0 KB cellular data once installed</span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Slide 5: Synapse Pro & Next Steps -->
-        <div class="pres-slide" data-slide="5" style="display: none;">
-          <div class="pres-slide-inner">
-            <div class="pres-media-box">
-              <div class="pres-visual-card">
-                <div class="pro-crown-mockup">
-                  <span class="crown-icon-gold">👑</span>
-                  <div class="pro-plan-mini-summary">
-                    <strong>Synapse Pro Pass</strong>
-                    <span>₹99/mo or $1.99 Lifetime</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-            <div class="pres-content-box">
-              <span class="pres-step-kicker">GET STARTED NOW</span>
-              <h2 class="pres-headline">Supercharge Your Academic Year</h2>
-              <p class="pres-subtext">
-                Sign in to save your study streak across devices or unlock Synapse Pro for unlimited reasoning & offline AI models.
-              </p>
-              <div class="pres-action-buttons-group">
-                <button type="button" class="btn-primary" id="slideOpenAuthBtn" style="padding: 12px 22px; font-weight: 700;">
-                  👤 Sign In / Create Account →
-                </button>
-                <button type="button" class="btn-subtle" id="slideStartGuestBtn" style="padding: 12px 20px;">
-                  🚀 Continue as Guest Student
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Slide Deck Footer Controls -->
-      <div class="presentation-footer">
-        <button type="button" class="btn-pres-nav" id="presPrevBtn" disabled>← Previous</button>
-        <div class="pres-dots-row" id="presDotsRow">
-          <span class="pres-dot active" data-dot="1"></span>
-          <span class="pres-dot" data-dot="2"></span>
-          <span class="pres-dot" data-dot="3"></span>
-          <span class="pres-dot" data-dot="4"></span>
-          <span class="pres-dot" data-dot="5"></span>
-        </div>
-        <button type="button" class="btn-pres-nav btn-pres-primary" id="presNextBtn">Next Slide →</button>
-      </div>
-    </div>
-  </div>
 
   <!-- Student Authentication / Login Modal (#authModal) -->
   <div class="modal-backdrop hidden" id="authModal" style="z-index: 999996;">
@@ -828,27 +289,13 @@
           <img src="/icon.svg?v=3.2.6" width="32" height="32" alt="Synapse OS">
           <div>
             <h3 id="authModalTitle">Sign in to Synapse OS</h3>
-            <span class="auth-modal-sub">Sync your study streak, notes & Pro access</span>
+            <span class="auth-modal-sub">Save your profile, class level &amp; study progress</span>
           </div>
         </div>
         <button class="modal-close-btn" id="closeAuthModal" title="Close">✕</button>
       </div>
 
       <div class="modal-body auth-modal-body">
-        <!-- 1. Google 1-Click Sign-In -->
-        <button type="button" class="btn-google-sign-in" id="googleSignInBtn">
-          <svg width="20" height="20" viewBox="0 0 24 24">
-            <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.8-2.4 3.66v3.05h3.88c2.27-2.09 3.66-5.17 3.66-9.15z"/>
-            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.1-6.72-4.93H1.25v3.15C3.26 21.36 7.36 24 12 24z"/>
-            <path fill="#FBBC05" d="M5.28 14.27c-.25-.72-.38-1.49-.38-2.27s.13-1.55.38-2.27V6.58H1.25C.45 8.16 0 9.94 0 12s.45 3.84 1.25 5.42l4.03-3.15z"/>
-            <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.36 0 3.26 2.64 1.25 6.58l4.03 3.15c.95-2.83 3.6-4.98 6.72-4.98z"/>
-          </svg>
-          <span>Continue with Google</span>
-        </button>
-
-        <div class="auth-sep-row">
-          <span>or continue with email</span>
-        </div>
 
         <!-- 2. Email & Password Form -->
         <form id="authEmailForm" class="auth-email-form">
@@ -900,7 +347,7 @@
           <span class="profile-email-sub" id="profileEmailDisplay">Offline Device Storage</span>
           <div class="profile-plan-pill" id="profilePlanBadge">
             <span class="plan-pill-icon">🌱</span>
-            <span id="profilePlanLabel">Free Student Plan</span>
+            <span id="profilePlanLabel">Student Account</span>
           </div>
         </div>
 
@@ -926,16 +373,8 @@
 
         <!-- Actions -->
         <div class="profile-actions-list">
-          <button type="button" class="btn-profile-action" id="profileUpgradeProBtn">
-            <span>👑 Upgrade to Synapse Pro ($1.99 / ₹99)</span>
-            <span>→</span>
-          </button>
-          <button type="button" class="btn-profile-action" id="profileOpenPresentationBtn">
-            <span>📽️ View App Tour & Presentation Slides</span>
-            <span>→</span>
-          </button>
           <button type="button" class="btn-profile-action" id="profileRetakeSetupBtn">
-            <span>🎓 Retake Student Setup & Goals</span>
+            <span>🎓 Update Student Class & Exam Goals</span>
             <span>→</span>
           </button>
           <button type="button" class="btn-profile-action btn-danger-action" id="profileSignOutBtn">
@@ -976,6 +415,12 @@
           </svg>
           <span>New Chat</span>
         </button>
+        <div class="sidebar-quick-grid">
+          <button type="button" class="sq-btn" onclick="switchTab('tab-vault')">Books</button>
+          <button type="button" class="sq-btn" onclick="switchTab('tab-notes')">Notes</button>
+          <button type="button" class="sq-btn" onclick="switchTab('tab-focus')">Focus</button>
+          <button type="button" class="sq-btn" onclick="switchTab('tab-tasks')">Tasks</button>
+        </div>
       </div>
 
       <!-- ChatGPT-Style: Recent Conversations List -->
@@ -991,322 +436,185 @@
 
       <!-- Sidebar Bottom Utilities -->
       <div class="sidebar-bottom">
-        <!-- Synapse Pro Upgrade Banner ($1.99 / ₹99 Plan) -->
-        <div class="sidebar-pro-banner" id="sidebarProBanner">
-          <span class="pro-sparkle">👑</span>
-          <div class="pro-banner-txt">
-            <strong>Synapse Pro Pass</strong>
-            <span id="sidebarProBannerPrice">₹99/mo or $1.99 Lifetime</span>
-          </div>
-          <button type="button" class="btn-pro-sm" id="sidebarProBtn">Upgrade</button>
-        </div>
-
         <div class="clock-display-card glass-inset">
-          <span class="clock-lbl">System Time</span>
+          <span class="clock-lbl">Local Time</span>
           <span class="clock-txt" id="sidebarClock">--:--:--</span>
         </div>
         <div class="sidebar-action-row" style="flex-direction: column; gap: 6px;">
-          <button class="btn-subtle btn-sm" id="sidebarAiEngineBtn" style="width: 100%; justify-content: center;">⚡ AI Engine Settings</button>
-          <button class="btn-subtle btn-sm" id="themeToggleBtn" style="width: 100%; justify-content: center;">☀️ Light Mode</button>
+          <button class="btn-subtle btn-sm" id="themeToggleBtn" style="width: 100%; justify-content: center;">Light Mode</button>
         </div>
         <div class="sidebar-legal-row">
-          <a href="/privacy.html" target="_blank" rel="noopener noreferrer" class="privacy-link">Privacy Policy</a>
+          <a href="/privacy.html" target="_blank" rel="noopener noreferrer" class="privacy-link">Privacy</a>
           <span class="privacy-link-sep">·</span>
-          <span class="privacy-link">v3.4.0</span>
+          <span class="privacy-link">v4.5.0</span>
         </div>
       </div>
     </aside>
 
     <!-- Main Workspace Container -->
     <main class="main-workspace">
-      <!-- Top Bar -->
+      <!-- Clean Editorial Top Bar -->
       <header class="topbar glass-panel">
         <div class="topbar-left">
-          <button class="menu-btn" id="sidebarToggle" title="Open Navigation Menu" aria-label="Open Navigation Menu">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
-              <circle cx="5" cy="12" r="2.2"></circle>
-              <circle cx="12" cy="12" r="2.2"></circle>
-              <circle cx="19" cy="12" r="2.2"></circle>
+          <button class="menu-btn" id="sidebarToggle" title="Menu" aria-label="Menu">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="3" y1="7" x2="21" y2="7"></line>
+              <line x1="3" y1="12" x2="15" y2="12"></line>
+              <line x1="3" y1="17" x2="21" y2="17"></line>
             </svg>
           </button>
-          <span class="active-title-pill" id="pageTitle" style="display: none;">🧠 Synapse AI</span>
+          <span class="topbar-wordmark" id="pageTitle">Synapse</span>
         </div>
         <div class="topbar-right">
-          <!-- Pro Upgrade Button (Visible & Prominent) -->
-          <button type="button" class="btn-pro-pill" id="openProModalBtn" title="Upgrade Pro (₹99/mo or $1.99 Lifetime)">
-            👑 Pro Pass
+          <button type="button" class="btn-auth-top-pill" id="topbarAuthBtn" title="Profile & Goals">
+            <span class="user-avatar-mini" id="topbarUserAvatar">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+            </span>
+            <span class="user-name-mini" id="topbarUserName">Sign in</span>
           </button>
-          <!-- Student Account / Auth Pill -->
-          <button type="button" class="btn-auth-top-pill" id="topbarAuthBtn" title="Student Profile & Settings">
-            <span class="user-avatar-mini" id="topbarUserAvatar">👤</span>
-            <span class="user-name-mini" id="topbarUserName">Sign In</span>
-            <span class="pro-tag-mini hidden" id="topbarProTag">PRO</span>
-          </button>
-          <!-- New Chat / Reset Button -->
-          <button type="button" class="btn-subtle" id="clearChatBtn" title="New Chat (Reset conversation)" style="font-size: 11.5px; padding: 4px 9px; border-radius: 12px; display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--glass-border); background: var(--glass-inset);">
-            <span>➕</span>
-            <span style="font-weight: 600;">New</span>
-          </button>
-          <!-- Clean Synapse AI Pill in Top Right -->
-          <button type="button" class="btn-synapse-top-pill" id="openAiEngineBtn" title="Synapse AI Coach & Settings">
-            <img src="/icon.svg?v=3.2.6" width="16" height="16" alt="Synapse" class="topbar-logo-img">
-            <span class="synapse-pill-label" id="engineBadgeText">Synapse AI</span>
-            <span class="synapse-live-dot" id="engineDot" title="Neural Core Active"></span>
+          <button type="button" class="btn-topbar-icon" id="clearChatBtn" title="New conversation" aria-label="New conversation">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 20h9"></path>
+              <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+            </svg>
           </button>
         </div>
       </header>
 
       <!-- Views Viewport -->
       <div class="views-viewport">
-        <!-- 0. OFFLINE AI STUDY & DISCIPLINE COACH (DEFAULT ACTIVE VIEW) -->
+        <!-- 0. DAILY AI WORKSPACE (DEFAULT ACTIVE VIEW) -->
         <section class="view-panel active" id="tab-chat">
           <div class="chat-flow-scroll" id="messagesContainer">
-            <!-- Clean Modern Student AI Study Coach Hero -->
+            <!-- Clean Student Home -->
             <div class="chat-welcome-simple" id="chatHero">
               <div class="gpt-hero-brand">
-                <div class="hero-brand-emblem-wrap">
-                  <div class="hero-emblem-aura"></div>
-                  <img src="/icon.svg?v=3.2.9" width="60" height="60" alt="Synapse AI Coach" class="hero-brand-emblem-img">
-                </div>
                 <h2 class="hero-student-title">
-                  <span id="heroStudentGreeting">Kya padhna hai aaj dost? 🚀</span>
+                  <span id="heroStudentGreeting">What are we studying today?</span>
                 </h2>
-                <p class="hero-student-sub">
-                  Ask any question, solve a doubt, or practice numericals — simple, clean, and instant.
+                <p class="hero-student-sub" id="heroDailySubtext">
+                  Learn visually like Gemini — create interactive diagrams, step-by-step explainers, notes &amp; solved papers for Class 1–12.
                 </p>
               </div>
 
-              <!-- Sleek Compact Action Chips -->
+              <!-- Quick Study Jump Strip -->
+              <div class="hero-daily-strip" id="heroDailyStrip">
+                <button type="button" class="daily-stat-pill" onclick="switchTab('tab-vault')">
+                  <span>Books Library</span>
+                </button>
+                <button type="button" class="daily-stat-pill" onclick="switchTab('tab-notes')">
+                  <span>Saved Notes</span>
+                </button>
+                <button type="button" class="daily-stat-pill" onclick="switchTab('tab-tasks')">
+                  <span id="heroTasksLabel">0 tasks left</span>
+                </button>
+                <button type="button" class="daily-stat-pill" onclick="switchTab('tab-focus')">
+                  <span id="heroFocusLabel">0m today</span>
+                </button>
+              </div>
+
+              <!-- 3 Focused Student Action Starters -->
               <div class="hero-chips-minimal" id="heroPromptChips">
+                <button type="button" class="minimal-prompt-chip" data-action="interactive" data-prompt="Explain Photosynthesis visually with an interactive step-by-step diagram and key points">
+                  <span class="chip-svg-icon">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><path d="M21 15l-5-5L5 21"></path></svg>
+                  </span>
+                  <div class="chip-text-wrap">
+                    <strong>Create Visual Explainer</strong>
+                    <span>Interactive diagrams &amp; steps</span>
+                  </div>
+                </button>
                 <button type="button" class="minimal-prompt-chip" data-action="photo" id="heroPhotoChip">
-                  <span class="chip-emoji">📸</span>
+                  <span class="chip-svg-icon">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg>
+                  </span>
                   <div class="chip-text-wrap">
-                    <strong>Photo se Doubt</strong>
+                    <strong>Photo, PDF or Audio</strong>
+                    <span>Solve snaps, notes &amp; audio</span>
                   </div>
                 </button>
-                <button type="button" class="minimal-prompt-chip" data-action="math" data-prompt="Mujhe Maths ka step-by-step doubt solve karna hai. Pehle formula aur fir 2 easy examples do.">
-                  <span class="chip-emoji">📐</span>
+                <button type="button" class="minimal-prompt-chip" data-action="diagram" data-prompt="Explain Quadratic Equations with a graph visual, worked formula steps, and 2 solved questions">
+                  <span class="chip-svg-icon">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></svg>
+                  </span>
                   <div class="chip-text-wrap">
-                    <strong>Maths Solver</strong>
-                  </div>
-                </button>
-                <button type="button" class="minimal-prompt-chip" data-action="timer" id="heroTimerChip">
-                  <span class="chip-emoji">⏱️</span>
-                  <div class="chip-text-wrap">
-                    <strong>25m Study Timer</strong>
-                  </div>
-                </button>
-                <button type="button" class="minimal-prompt-chip" data-action="routine" data-prompt="Kal ke exam ke liye ek realistic 4-ghante ka self-study timetable bana do">
-                  <span class="chip-emoji">📅</span>
-                  <div class="chip-text-wrap">
-                    <strong>4h Study Routine</strong>
+                    <strong>Concepts &amp; Quiz</strong>
+                    <span>Math visuals &amp; questions</span>
                   </div>
                 </button>
               </div>
             </div>
           </div>
 
-          <!-- Clean Input Bar with Direct Attachment -->
+          <!-- Two-Tier Full-Width Claude/Manus Composer -->
           <div class="chat-input-wrapper">
-            <!-- Active File Attachment Badge (Hidden by default) -->
             <div class="file-attachment-badge hidden" id="fileAttachmentBadge">
               <img id="fileBadgeThumb" class="file-badge-thumb hidden" alt="Upload Preview">
               <span class="file-badge-icon" id="fileBadgeIcon">📄</span>
               <span class="file-badge-name" id="fileBadgeName">document.txt</span>
               <span class="file-badge-size" id="fileBadgeSize">(12 KB)</span>
               <span class="file-badge-status" id="fileBadgeStatus"></span>
+              <div class="file-quick-actions hidden" id="fileQuickActions">
+                <button type="button" class="file-q-btn" data-prompt="Solve this question step-by-step with formula and final answer.">Solve Steps</button>
+                <button type="button" class="file-q-btn" data-prompt="Convert this into crisp Quick Remember study notes and save to Notes.">Quick Notes</button>
+                <button type="button" class="file-q-btn" data-prompt="Check my written answer like a teacher, give marks out of full, and show how to score full marks.">Grade Answer</button>
+              </div>
               <button type="button" class="btn-remove-attachment" id="removeAttachmentBtn" title="Remove attachment">✕</button>
             </div>
 
             <form id="chatForm" class="chat-input-pill glass-card">
-              <!-- Upload Attachment Button -->
-              <label for="chatFileInput" class="btn-attach-circle" title="Upload Question Photo, Notes PDF, or Syllabus for AI Analysis">
-                <input type="file" id="chatFileInput" accept="image/*,.pdf,.txt,.md,.csv,.json,.doc,.docx" style="display: none;">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"></path>
-                </svg>
-              </label>
-
-              <input
-                type="text"
+              <textarea
                 id="userInput"
-                placeholder="Ask anything or paste study notes..."
+                rows="1"
+                placeholder="Ask a doubt, search a topic, or upload photo, PDF or audio..."
                 autocomplete="off"
-              >
-              <!-- Modern Voice Waveform Button (Gemini / ChatGPT Style) -->
-              <button type="button" id="micBtn" class="btn-voice-waveform-circle" title="Voice Input (Tap to speak in English, Hindi, or Hinglish)">
-                <div class="voice-bars-wrap">
-                  <span class="vbar vb-1"></span>
-                  <span class="vbar vb-2"></span>
-                  <span class="vbar vb-3"></span>
-                  <span class="vbar vb-4"></span>
+              ></textarea>
+              <div class="composer-actions-row">
+                <div class="composer-left-tools">
+                  <label for="chatFileInput" class="btn-attach-circle" title="Attach photo, PDF, audio (.m4a/.mp3) or notes">
+                    <input type="file" id="chatFileInput" accept="image/*,audio/*,.m4a,.mp3,.wav,.pdf,.txt,.md,.csv,.json,.doc,.docx" style="display: none;">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <line x1="12" y1="5" x2="12" y2="19"></line>
+                      <line x1="5" y1="12" x2="19" y2="12"></line>
+                    </svg>
+                  </label>
+                  <div class="create-menu-wrap">
+                    <button type="button" id="createMenuBtn" class="btn-research-toggle" title="Create visuals, diagrams, flashcards or quizzes">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15 8.5 22 9.3 17 14 18.2 21 12 17.5 5.8 21 7 14 2 9.3 9 8.5 12 2"></polygon></svg>
+                      <span>Create</span>
+                    </button>
+                    <div class="create-popover hidden" id="createToolsMenu">
+                      <input type="text" id="createTopicInput" class="create-topic-input" placeholder="Enter topic (e.g. Photosynthesis)..." autocomplete="off">
+                      <button type="button" class="create-opt-btn" data-create="interactive">Interactive Visual Explorer</button>
+                      <button type="button" class="create-opt-btn" data-create="diagram">Labeled Concept Diagram</button>
+                      <button type="button" class="create-opt-btn" data-create="flashcards">Flashcards &amp; Mind Map</button>
+                      <button type="button" class="create-opt-btn" data-create="quiz">Practice Quiz Questions</button>
+                      <div class="create-quick-row">
+                        <button type="button" class="create-quick-chip" data-topic="Photosynthesis">Photosynthesis</button>
+                        <button type="button" class="create-quick-chip" data-topic="Ohm's Law Circuit">Ohm's Law</button>
+                        <button type="button" class="create-quick-chip" data-topic="Gravitation">Gravitation</button>
+                      </div>
+                    </div>
+                  </div>
                 </div>
-              </button>
-              <button type="submit" id="sendBtn" class="btn-send-circle" title="Send message">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
-                  <line x1="12" y1="19" x2="12" y2="5"></line>
-                  <polyline points="5 12 12 5 19 12"></polyline>
-                </svg>
-              </button>
-            </form>
-          </div>
-        </section>
-
-        <!-- 1. ROUTINE & DISCIPLINE VIEW (WITH STREAK & STUDY FLOWS) -->
-        <section class="view-panel" id="tab-routine">
-          <!-- Daily Study Streak & Goal Progress Card (In Flows) -->
-          <div class="hub-mission-card glass-panel" style="width: 100%; padding: 16px 20px; border-radius: 16px; background: linear-gradient(135deg, rgba(59, 130, 246, 0.12), rgba(16, 185, 129, 0.08)); border: 1px solid rgba(59, 130, 246, 0.25); margin-bottom: 16px;">
-            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
-              <div style="display: flex; align-items: center; gap: 8px;">
-                <span style="font-size: 22px;">🔥</span>
-                <strong style="font-size: 15px; color: var(--text-main);" id="hubStreakBadge">0-Day Study Streak</strong>
-              </div>
-              <span style="font-size: 12.5px; color: var(--text-muted); font-weight: 700;" id="hubGoalProgressText">0 / 60 Mins Goal (0%)</span>
-            </div>
-            <div style="width: 100%; height: 7px; background: rgba(0,0,0,0.22); border-radius: 6px; overflow: hidden;">
-              <div id="hubProgressBar" style="width: 0%; height: 100%; background: linear-gradient(90deg, #3b82f6, #10b981); transition: width 0.3s ease;"></div>
-            </div>
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 6px; font-size: 11.5px; color: var(--text-muted);">
-              <span>Daily 1-Hour Focus Target</span>
-              <span id="hubRemainingGoalText">Study 60m to lock streak</span>
-            </div>
-          </div>
-
-          <!-- Discipline Stats Banner -->
-          <div class="work-section-card glass-panel discipline-hero-card">
-            <div class="card-head-row">
-              <div class="title-with-count">
-                <h3>🎯 Daily Routine & Strict Discipline</h3>
-                <span class="counter-sub">No social media • Deep study • Unbreakable routine</span>
-              </div>
-            </div>
-
-            <!-- 4 Discipline Stat Metrics -->
-            <div class="discipline-stat-grid">
-              <div class="stat-box glass-inset">
-                <span class="stat-icon">🔥</span>
-                <div class="stat-info">
-                  <span class="stat-num" id="disciplineStreak">5 Days</span>
-                  <span class="stat-lbl">Discipline Streak</span>
-                </div>
-              </div>
-              <div class="stat-box glass-inset">
-                <span class="stat-info">⚡</span>
-                <div class="stat-info">
-                  <span class="stat-num" id="disciplineScore">92%</span>
-                  <span class="stat-lbl">Daily Discipline</span>
-                </div>
-              </div>
-              <div class="stat-box glass-inset">
-                <span class="stat-icon">🛡️</span>
-                <div class="stat-info">
-                  <span class="stat-num" id="distractionsResisted">8</span>
-                  <span class="stat-lbl">Urges Defeated</span>
-                </div>
-              </div>
-              <div class="stat-box glass-inset">
-                <span class="stat-icon">⏱️</span>
-                <div class="stat-info">
-                  <span class="stat-num" id="routineFocusTime">0h 00m</span>
-                  <span class="stat-lbl">Deep Work Today</span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Anti-Social Media / Digital Detox Shield -->
-          <div class="work-section-card glass-panel anti-distraction-card">
-            <div class="shield-head-row">
-              <div class="shield-title-group">
-                <span class="shield-badge">🛡️ DIGITAL DETOX SHIELD</span>
-                <h4>Craving Instagram, YouTube, or TikTok?</h4>
-                <p>Scrolling gives you cheap fake dopamine. Deep study gives you real freedom and self-respect.</p>
-              </div>
-              <button type="button" class="btn-defeat-urge" id="defeatUrgeBtn">
-                🔥 I Resisted Social Media (+1 Win)
-              </button>
-            </div>
-            <div class="discipline-quote-banner" id="disciplineQuoteBanner">
-              "Discipline is choosing between what you want now and what you want most."
-            </div>
-          </div>
-
-          <!-- Customizable Workflow Selector Bar ("Synapse Flow") -->
-          <div class="work-section-card glass-panel workflow-presets-card">
-            <div class="card-head-row">
-              <div class="title-with-count">
-                <h3>⚡ Synapse Flow — Custom Daily Workflows</h3>
-                <span class="counter-sub" id="activeWorkflowName">Active: ⚡ Competitive Exam Grind (6h Deep)</span>
-              </div>
-              <div class="workflow-top-actions">
-                <button type="button" class="btn-subtle btn-sm" id="newWorkflowBtn">+ New Flow</button>
-                <button type="button" class="btn-subtle btn-sm" id="exportWorkflowBtn">📋 Copy Flow</button>
-              </div>
-            </div>
-
-            <!-- Workflow Preset Chips -->
-            <div class="workflow-pills-row" id="workflowPillsRow">
-              <button type="button" class="wf-pill active" data-wfid="exam-grind">⚡ Exam Grind (6h)</button>
-              <button type="button" class="wf-pill" data-wfid="monk-mode">🧘 Monk Mode Detox</button>
-              <button type="button" class="wf-pill" data-wfid="dev-focus">💻 Dev & Code Sprint</button>
-              <button type="button" class="wf-pill" data-wfid="standard-daily">🌅 Balanced Day</button>
-            </div>
-          </div>
-
-          <!-- Current Active Block Highlight -->
-          <div class="work-section-card glass-panel current-routine-card" id="currentRoutineCard">
-            <div class="current-block-head">
-              <span class="live-dot-pulse">🟢</span>
-              <span class="current-block-label">CURRENT ACTIVE SCHEDULE</span>
-            </div>
-            <div class="current-block-body">
-              <div class="current-block-info">
-                <strong id="currentBlockTitle">📚 Deep Study Block 1 (Hardest Topic)</strong>
-                <span id="currentBlockTime" class="current-block-time">07:30 - 09:30 AM</span>
-              </div>
-              <button class="btn-primary" id="startCurrentBlockBtn">
-                Lock Focus Now 🔒
-              </button>
-            </div>
-          </div>
-
-          <!-- Daily Routine Schedule Timetable -->
-          <div class="work-section-card glass-panel">
-            <div class="card-head-row">
-              <div class="title-with-count">
-                <h3>📅 Strict Daily Routine Timetable</h3>
-                <span class="counter-sub" id="routineProgressText">0 of 8 completed</span>
-              </div>
-              <div class="routine-actions">
-                <button type="button" class="btn-subtle btn-sm" id="toggleAddRoutineBtn">+ Add Block</button>
-                <button type="button" class="btn-subtle btn-sm" id="resetRoutineBtn">Reset Today</button>
-                <button type="button" class="btn-primary-sm" id="aiGenRoutineBtn">🧠 AI Routine</button>
-              </div>
-            </div>
-
-            <!-- Add Block Form (Collapsible) -->
-            <form id="addRoutineForm" class="routine-add-form hidden glass-inset">
-              <div class="form-row-2">
-                <input type="text" id="routineTimeInput" placeholder="Time slot (e.g. 02:00 - 03:30 PM)" required>
-                <input type="text" id="routineTitleInput" placeholder="Activity (e.g. Math Practice, Physics revision)" required>
-              </div>
-              <div class="form-row-actions">
-                <div class="category-pills" id="routineCategoryPills">
-                  <button type="button" class="cat-pill active" data-cat="Study">📚 Study</button>
-                  <button type="button" class="cat-pill" data-cat="Health">💪 Health</button>
-                  <button type="button" class="cat-pill" data-cat="Review">📖 Review</button>
-                </div>
-                <div class="form-btn-group">
-                  <button type="button" class="btn-subtle btn-sm" id="cancelAddRoutineBtn">Cancel</button>
-                  <button type="submit" class="btn-primary btn-sm">Add to Routine</button>
+                <div class="composer-right-tools">
+                  <button type="button" id="micBtn" class="btn-voice-waveform-circle" title="Voice Input">
+                    <div class="voice-bars-wrap">
+                      <span class="vbar vb-1"></span>
+                      <span class="vbar vb-2"></span>
+                      <span class="vbar vb-3"></span>
+                      <span class="vbar vb-4"></span>
+                    </div>
+                  </button>
+                  <button type="submit" id="sendBtn" class="btn-send-circle" title="Send">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                      <line x1="12" y1="19" x2="12" y2="5"></line>
+                      <polyline points="5 12 12 5 19 12"></polyline>
+                    </svg>
+                  </button>
                 </div>
               </div>
             </form>
-
-            <!-- Routine Items List -->
-            <div class="routine-list" id="routineList">
-              <!-- Dynamically populated from JS -->
-            </div>
           </div>
         </section>
 
@@ -1315,16 +623,16 @@
           <!-- Add Task Card -->
           <div class="work-section-card glass-panel">
             <div class="card-head-row">
-              <h3>Add New Task</h3>
+              <h3>Tasks</h3>
               <div class="category-pills" id="taskCategoryPills">
-                <button type="button" class="cat-pill active" data-cat="Work">💼 Work</button>
-                <button type="button" class="cat-pill" data-cat="Personal">👤 Personal</button>
-                <button type="button" class="cat-pill" data-cat="Urgent">🚨 Urgent</button>
+                <button type="button" class="cat-pill active" data-cat="ALL">All</button>
                 <button type="button" class="cat-pill" data-cat="Study">📚 Study</button>
+                <button type="button" class="cat-pill" data-cat="Urgent">🚨 Urgent</button>
+                <button type="button" class="cat-pill" data-cat="Personal">👤 Personal</button>
               </div>
             </div>
             <form id="addTaskForm" class="task-form-clean">
-              <input type="text" id="taskTextInput" placeholder="What do you need to do? (Type and press Enter)..." required autocomplete="off">
+              <input type="text" id="taskTextInput" placeholder="Add a Study task (Type and press Enter)..." required autocomplete="off">
               <button type="submit" class="btn-primary">Add Task</button>
             </form>
           </div>
@@ -1340,6 +648,7 @@
                 <button class="btn-filter active" data-filter="all">All</button>
                 <button class="btn-filter" data-filter="pending">Pending</button>
                 <button class="btn-filter" data-filter="done">Completed</button>
+                <button type="button" class="btn-filter" id="clearDoneTasksBtn">Clear Done</button>
               </div>
             </div>
             <div class="tasks-list" id="tasksList">
@@ -1348,14 +657,36 @@
           </div>
         </section>
 
-        <!-- 2. NOTES VIEW -->
+        <!-- 2. NOTION-STYLE NOTES WORKSPACE -->
         <section class="view-panel" id="tab-notes">
           <!-- Note Composer -->
           <div class="work-section-card glass-panel">
-            <h3>Take a Note</h3>
+            <div class="card-head-row" style="margin-bottom: 10px;">
+              <h3>Create Note</h3>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <select id="noteTypeSelect" class="note-tag-select" title="Note Type">
+                  <option value="Quick Remember">Quick Remember</option>
+                  <option value="Book Notes">Book Notes</option>
+                  <option value="Formulas">Formulas</option>
+                  <option value="Solved Q&A">Solved Q&amp;A</option>
+                  <option value="General">General</option>
+                </select>
+                <select id="noteTagSelect" class="note-tag-select" title="Subject">
+                  <option value="General">General</option>
+                  <option value="English">English</option>
+                  <option value="Hindi">Hindi</option>
+                  <option value="Maths">Maths</option>
+                  <option value="Science">Science</option>
+                  <option value="Physics">Physics</option>
+                  <option value="Chemistry">Chemistry</option>
+                  <option value="Biology">Biology</option>
+                  <option value="Social">Social</option>
+                </select>
+              </div>
+            </div>
             <form id="addNoteForm" class="note-form-clean">
-              <input type="text" id="noteTitleInput" placeholder="Note Title (e.g. Project Idea, Meeting Takeaway)..." autocomplete="off">
-              <textarea id="noteContentInput" rows="3" placeholder="Write your thoughts or details here..." required></textarea>
+              <input type="text" id="noteTitleInput" placeholder="Chapter or topic title..." autocomplete="off">
+              <textarea id="noteContentInput" rows="3" placeholder="Write simple exam-ready notes, formulas, or key answers..." required></textarea>
               <div class="note-form-actions">
                 <button type="submit" class="btn-primary">Save Note</button>
               </div>
@@ -1365,11 +696,28 @@
           <!-- Notes List Grid -->
           <div class="work-section-card glass-panel">
             <div class="card-head-row">
-              <h3>Saved Notes (<span id="notesCountNum">0</span>)</h3>
+              <h3>Notebook (<span id="notesCountNum">0</span>)</h3>
               <input type="text" id="searchNotesInput" placeholder="Search notes..." class="notes-search-input">
             </div>
+            <div class="notes-tag-filter-row" id="notesTypeFilterRow" style="margin-bottom:6px;">
+              <button type="button" class="notes-tag-chip active" data-ntype="all">All Types</button>
+              <button type="button" class="notes-tag-chip" data-ntype="Quick Remember">Quick Remember</button>
+              <button type="button" class="notes-tag-chip" data-ntype="Book Notes">Book Notes</button>
+              <button type="button" class="notes-tag-chip" data-ntype="Formulas">Formulas</button>
+              <button type="button" class="notes-tag-chip" data-ntype="Solved Q&A">Solved Q&amp;A</button>
+            </div>
+            <div class="notes-tag-filter-row" id="notesTagFilterRow">
+              <button type="button" class="notes-tag-chip active" data-ntag="all">All</button>
+              <button type="button" class="notes-tag-chip" data-ntag="pinned">Pinned</button>
+              <button type="button" class="notes-tag-chip" data-ntag="English">English</button>
+              <button type="button" class="notes-tag-chip" data-ntag="Maths">Maths</button>
+              <button type="button" class="notes-tag-chip" data-ntag="Physics">Physics</button>
+              <button type="button" class="notes-tag-chip" data-ntag="Chemistry">Chemistry</button>
+              <button type="button" class="notes-tag-chip" data-ntag="Biology">Biology</button>
+              <button type="button" class="notes-tag-chip" data-ntag="Social">Social</button>
+            </div>
             <div class="notes-grid" id="notesGrid">
-              <div class="empty-state" style="grid-column: 1/-1;">No notes saved yet. Add your first note above!</div>
+              <div class="empty-state" style="grid-column: 1/-1;">No notes saved yet. Add a note or save directly from chat!</div>
             </div>
           </div>
         </section>
@@ -1379,15 +727,12 @@
           <div class="focus-layout-clean">
             <!-- Pomodoro Clock Card -->
             <div class="work-section-card glass-panel focus-card-clean" id="focusCardMain">
-              <!-- Strict Lock Bar -->
+              <!-- Strict Focus Lock -->
               <div class="strict-lock-bar glass-inset">
                 <label class="strict-toggle-wrap">
                   <input type="checkbox" id="strictModeToggle" checked>
-                  <span class="strict-label-text">🔒 Strict Anti-Distraction Lock (Zero Social Media)</span>
+                  <span class="strict-label-text">Focus Tab Lock (pauses if you switch tabs)</span>
                 </label>
-                <span class="strict-shield-badge" title="Timer freezes immediately on tab switch or minimize">
-                  🛡️ Anti-Cheat Active
-                </span>
               </div>
 
               <!-- Strict Active Banner (Visible during focus) -->
@@ -1435,80 +780,77 @@
                 </div>
               </div>
 
-              <!-- Offline Ambient Focus Noise Synthesizer (Zero-Bandwidth Web Audio) -->
+              <!-- Offline Focus Sound -->
               <div class="ambient-sound-card glass-inset" id="ambientSoundCard">
                 <div class="sound-card-header">
                   <div class="sound-title-block">
-                    <span class="sound-icon">🎧</span>
                     <div>
-                      <strong>Offline Binaural Focus Audio</strong>
-                      <span class="sound-sub-note">On-device Web Audio synthesis • Zero streaming data needed</span>
+                      <strong>Focus Sound</strong>
+                      <span class="sound-sub-note">Brown noise, gamma & rain</span>
                     </div>
                   </div>
-                  <button type="button" class="btn-sound-toggle" id="ambientAudioToggleBtn">
-                    ▶ Play Focus Waves
-                  </button>
+                  <button type="button" class="btn-sound-toggle" id="ambientAudioToggleBtn">Play</button>
                 </div>
                 <div class="sound-selector-row">
-                  <button type="button" class="sound-chip active" data-sound="brown">🟤 Brown Noise (Deep Study)</button>
-                  <button type="button" class="sound-chip" data-sound="gamma">⚡ 40 Hz Gamma (Cognitive Peak)</button>
-                  <button type="button" class="sound-chip" data-sound="rain">🌧️ Rain Noise (Calm Masking)</button>
+                  <button type="button" class="sound-chip active" data-sound="brown">Brown Noise</button>
+                  <button type="button" class="sound-chip" data-sound="gamma">40 Hz Gamma</button>
+                  <button type="button" class="sound-chip" data-sound="rain">Rain</button>
                 </div>
                 <div class="sound-volume-row">
-                  <span class="vol-icon">🔉</span>
-                  <input type="range" id="soundVolumeSlider" min="0" max="1" step="0.05" value="0.35" class="sound-slider" title="Sound Volume">
-                  <span class="vol-icon">🔊</span>
+                  <input type="range" id="soundVolumeSlider" min="0" max="1" step="0.05" value="0.35" class="sound-slider" title="Volume">
                 </div>
               </div>
+
+
             </div>
 
-            <!-- Verified Syllabus & Subject Work Tracker Analytics -->
+            <!-- Real Activity & Study Progress Tracker -->
             <div class="work-section-card glass-panel time-analytics-clean">
               <div class="card-head-row">
                 <div class="analytics-head-info">
-                  <h3>📚 Verified Syllabus & Deep Work Tracker</h3>
-                  <p class="section-subtitle">Real verified study hours logged per subject. Clock freezes automatically if you switch apps or minimize.</p>
+                  <h3>Study Progress</h3>
+                  <p class="section-subtitle">Tracks real focus sessions, chapters read, and syllabus progress (Class 1–12)</p>
                 </div>
               </div>
 
-              <!-- 3 Metrics -->
               <div class="analytics-stat-grid">
                 <div class="stat-box glass-inset">
-                  <span class="stat-icon">⏱️</span>
                   <div class="stat-info">
                     <span class="stat-num" id="totalFocusHours">0h 00m</span>
-                    <span class="stat-lbl">Verified Study Hours</span>
+                    <span class="stat-lbl">Focus Time</span>
                   </div>
                 </div>
                 <div class="stat-box glass-inset">
-                  <span class="stat-icon">🎯</span>
                   <div class="stat-info">
                     <span class="stat-num" id="totalSessionsCount">0</span>
-                    <span class="stat-lbl">Sessions Completed</span>
+                    <span class="stat-lbl">Focus Sessions</span>
                   </div>
                 </div>
                 <div class="stat-box glass-inset">
-                  <span class="stat-icon">🏆</span>
+                  <div class="stat-info">
+                    <span class="stat-num" id="totalChaptersRead">0</span>
+                    <span class="stat-lbl">Chapters Read</span>
+                  </div>
+                </div>
+                <div class="stat-box glass-inset">
                   <div class="stat-info">
                     <span class="stat-num" id="topFocusCategory">None yet</span>
-                    <span class="stat-lbl">Top Subject Mastered</span>
+                    <span class="stat-lbl">Top Subject</span>
                   </div>
                 </div>
               </div>
 
-              <!-- Category Distribution Bars -->
               <div class="category-breakdown-section">
-                <h4>Syllabus & Subject Distribution (% of Verified Time)</h4>
+                <h4>Subject Breakdown</h4>
                 <div class="category-bars-list" id="categoryBarsList">
-                  <div class="empty-state">Complete a focus session or tap "+ Log Time" to see your subject stats!</div>
+                  <div class="empty-state">Complete a focus session to see subject time.</div>
                 </div>
               </div>
 
-              <!-- Recent Session Logs -->
               <div class="focus-history-section">
                 <div class="history-head">
-                  <h4>Recent Sessions</h4>
-                  <button class="btn-link-sm" id="clearTimeLogsBtn">Clear History</button>
+                  <h4>Recent Activity</h4>
+                  <button class="btn-link-sm" id="clearTimeLogsBtn">Clear</button>
                 </div>
                 <div class="focus-history-list" id="focusHistoryList">
                   <div class="empty-state">No focus sessions recorded yet.</div>
@@ -1518,176 +860,146 @@
           </div>
         </section>
 
-        <!-- 3. OFFLINE KNOWLEDGE & STUDY VAULT -->
+        <!-- 3. CLEAN BOOKSHELF & PDF READER HUB -->
         <section class="view-panel" id="tab-vault">
           <div class="work-section-card glass-panel vault-hero-card">
-            <div class="card-head-row">
-              <div class="title-with-count">
-                <h3>📚 Synapse Offline Knowledge Vault</h3>
-                <span class="counter-sub">50+ Battle-Tested Study Science Laws, STEM Formulas & CS Cheat-Sheets (100% Offline)</span>
+            <div class="books-topbar">
+              <h3>Library</h3>
+              <div class="books-seg-bar" id="ncertHubGrid">
+                <button type="button" class="books-seg-btn active" data-mode="ncert-en">English</button>
+                <button type="button" class="books-seg-btn" data-mode="ncert-hi">Hindi</button>
+                <button type="button" class="books-seg-btn" data-mode="ncert-sol">Solutions</button>
+                <button type="button" class="books-seg-btn" data-mode="cbse-papers">Papers</button>
+                <button type="button" class="books-seg-btn" data-mode="saved-offline">Saved</button>
               </div>
-              <button type="button" class="btn-primary-sm" id="vaultAskCoachBtn">🧠 Ask AI Coach</button>
+              <button type="button" class="btn-subtle btn-sm" id="vaultAskCoachBtn">Ask Coach</button>
             </div>
 
-            <!-- Vault Search & Filter Bar -->
-            <div class="vault-search-box glass-inset">
-              <span class="vault-search-icon">🔍</span>
-              <input type="text" id="vaultSearchInput" placeholder="Search formulas, Feynman technique, Newton's laws, Python, dopamine reset..." autocomplete="off">
-              <button type="button" class="btn-clear-search hidden" id="clearVaultSearchBtn">✕</button>
-            </div>
-
-            <!-- Category Pills -->
-            <div class="vault-cat-pills" id="vaultCatPills">
-              <button type="button" class="vcat-pill active" data-vcat="all">🌟 All Knowledge (<span id="vaultAllCount">16</span>)</button>
-              <button type="button" class="vcat-pill" data-vcat="study">🧠 Study Science</button>
-              <button type="button" class="vcat-pill" data-vcat="focus">🛡️ Focus & Detox</button>
-              <button type="button" class="vcat-pill" data-vcat="stem">🔬 STEM & Science</button>
-              <button type="button" class="vcat-pill" data-vcat="code">💻 Tech & CS</button>
+            <div class="books-filter-strip">
+              <div class="vault-cat-pills" id="vaultCatPills">
+                <button type="button" class="vcat-pill" data-vcat="Class 5">Class 5</button>
+                <button type="button" class="vcat-pill" data-vcat="Class 8">Class 8</button>
+                <button type="button" class="vcat-pill" data-vcat="Class 9">Class 9</button>
+                <button type="button" class="vcat-pill active" data-vcat="Class 10">Class 10</button>
+                <button type="button" class="vcat-pill" data-vcat="Class 11">Class 11</button>
+                <button type="button" class="vcat-pill" data-vcat="Class 12">Class 12</button>
+                <select id="vaultClassDropdown" class="vault-class-select" title="Choose Class 1 to 12">
+                  <option value="Class 1">Class 1</option>
+                  <option value="Class 2">Class 2</option>
+                  <option value="Class 3">Class 3</option>
+                  <option value="Class 4">Class 4</option>
+                  <option value="Class 5">Class 5</option>
+                  <option value="Class 6">Class 6</option>
+                  <option value="Class 7">Class 7</option>
+                  <option value="Class 8">Class 8</option>
+                  <option value="Class 9">Class 9</option>
+                  <option value="Class 10">Class 10</option>
+                  <option value="Class 11">Class 11</option>
+                  <option value="Class 12">Class 12</option>
+                </select>
+              </div>
+              <div class="vault-search-box glass-inset compact-search">
+                <input type="text" id="vaultSearchInput" placeholder="Search books or chapters..." autocomplete="off">
+                <button type="button" class="btn-clear-search hidden" id="clearVaultSearchBtn">✕</button>
+              </div>
             </div>
           </div>
 
-          <!-- Dynamic Knowledge Cards Grid -->
-          <div class="vault-cards-grid" id="vaultCardsGrid">
-            <!-- Dynamically populated from JS with high-yield study cards -->
+          <!-- Horizontal Sliding Book Shelves & Selected Book Chapters View -->
+          <div class="books-shelf-stage" id="vaultCardsGrid">
+            <!-- Populated cleanly from JS -->
           </div>
+
+
         </section>
 
-        <!-- 4. KEYPAD CALCULATOR VIEW -->
-        <section class="view-panel" id="tab-calc">
-          <div class="calc-view-container">
-            <!-- Native-like Keypad Calculator -->
-            <div class="calc-card glass-panel">
-              <div class="calc-card-header">
-                <div class="calc-header-brand">
-                  <span class="calc-icon">🔢</span>
-                  <span class="calc-title">Calculator</span>
-                </div>
-                <div class="calc-shortcuts-hint">Keyboard friendly (0-9, +, -, *, /, Enter)</div>
-              </div>
 
-              <!-- Display -->
-              <div class="calc-screen glass-inset">
-                <div class="calc-expr" id="calcExpression">0</div>
-                <div class="calc-val" id="calcCurrentValue">0</div>
-              </div>
-
-              <!-- Scientific / Extra Row -->
-              <div class="calc-extra-row">
-                <button class="btn-calc-fn" data-fn="square">x²</button>
-                <button class="btn-calc-fn" data-fn="sqrt">√x</button>
-                <button class="btn-calc-fn" data-fn="paren-open">(</button>
-                <button class="btn-calc-fn" data-fn="paren-close">)</button>
-                <button class="btn-calc-fn" data-fn="copy" title="Copy result">📋 Copy</button>
-              </div>
-
-              <!-- Main Keypad Grid -->
-              <div class="calc-grid">
-                <button class="calc-btn btn-danger-action" data-action="all-clear">AC</button>
-                <button class="calc-btn btn-secondary-action" data-action="backspace">⌫</button>
-                <button class="calc-btn btn-secondary-action" data-action="percent">%</button>
-                <button class="calc-btn btn-operator" data-op="/">÷</button>
-
-                <button class="calc-btn btn-digit" data-digit="7">7</button>
-                <button class="calc-btn btn-digit" data-digit="8">8</button>
-                <button class="calc-btn btn-digit" data-digit="9">9</button>
-                <button class="calc-btn btn-operator" data-op="*">×</button>
-
-                <button class="calc-btn btn-digit" data-digit="4">4</button>
-                <button class="calc-btn btn-digit" data-digit="5">5</button>
-                <button class="calc-btn btn-digit" data-digit="6">6</button>
-                <button class="calc-btn btn-operator" data-op="-">−</button>
-
-                <button class="calc-btn btn-digit" data-digit="1">1</button>
-                <button class="calc-btn btn-digit" data-digit="2">2</button>
-                <button class="calc-btn btn-digit" data-digit="3">3</button>
-                <button class="calc-btn btn-operator" data-op="+">+</button>
-
-                <button class="calc-btn btn-digit" data-action="negate">±</button>
-                <button class="calc-btn btn-digit" data-digit="0">0</button>
-                <button class="calc-btn btn-digit" data-digit=".">.</button>
-                <button class="calc-btn btn-equals" data-action="equals">=</button>
-              </div>
-            </div>
-
-            <!-- Calculation History Tape -->
-            <div class="calc-history-card glass-panel">
-              <div class="card-head-row">
-                <div class="history-title-group">
-                  <h3>📜 Calculation Tape</h3>
-                  <span class="sub-tape-hint">Tap any record to reuse</span>
-                </div>
-                <button class="btn-subtle btn-sm" id="clearCalcTapeBtn">Clear Tape</button>
-              </div>
-              <div class="calc-tape-list" id="calcTapeList">
-                <div class="empty-state">No calculations yet. Use the keypad or physical keyboard!</div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <!-- 5. REMINDERS & ALARMS VIEW -->
-        <section class="view-panel" id="tab-reminders">
-          <div class="work-section-card glass-panel">
-            <h3>⏰ Set Reminder Alert</h3>
-            <form id="addReminderForm" class="rem-form-clean">
-              <input type="text" id="remTextInput" placeholder="Reminder message (e.g. Call client, Submit report)..." required autocomplete="off">
-              <div class="presets-row">
-                <span>Quick Time:</span>
-                <button type="button" class="btn-preset" data-mins="5">+5m</button>
-                <button type="button" class="btn-preset" data-mins="15">+15m</button>
-                <button type="button" class="btn-preset" data-mins="30">+30m</button>
-                <button type="button" class="btn-preset" data-mins="60">+1h</button>
-              </div>
-              <div class="time-submit-row">
-                <input type="datetime-local" id="remTimeInput" required>
-                <button type="submit" class="btn-primary">Set Reminder</button>
-              </div>
-            </form>
-          </div>
-
-          <div class="work-section-card glass-panel">
-            <h3>Active Reminders (<span id="remindersCountNum">0</span>)</h3>
-            <div class="reminders-list" id="remindersList">
-              <div class="empty-state">No reminders active right now.</div>
-            </div>
-          </div>
-        </section>
       </div>
 
-      <!-- Mobile Floating Glass Bottom Navigation: AI Coach FIRST -->
+      <!-- Mobile Bottom Navigation -->
       <nav class="mobile-nav-bar glass-panel">
         <button class="m-tab active" data-tab="tab-chat">
-          <span class="m-icon">🧠</span>
+          <span class="m-icon">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+          </span>
           <span class="m-lbl">Coach</span>
         </button>
-        <button class="m-tab" data-tab="tab-routine">
-          <span class="m-icon">⚡</span>
-          <span class="m-lbl">Flows</span>
+        <button class="m-tab" data-tab="tab-vault">
+          <span class="m-icon">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
+          </span>
+          <span class="m-lbl">Books</span>
         </button>
         <button class="m-tab" data-tab="tab-focus">
-          <span class="m-icon">⏱️</span>
+          <span class="m-icon">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+          </span>
           <span class="m-lbl">Focus</span>
         </button>
         <button class="m-tab" data-tab="tab-notes">
-          <span class="m-icon">📝</span>
+          <span class="m-icon">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
+          </span>
           <span class="m-lbl">Notes</span>
         </button>
         <button class="m-tab" data-tab="tab-tasks">
-          <span class="m-icon">✅</span>
+          <span class="m-icon">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 11 12 14 22 4"></polyline><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>
+          </span>
           <span class="m-lbl">Tasks</span>
         </button>
       </nav>
     </main>
   </div>
 
-  <script src="app.js?v=3.4.0"></script>
+  <!-- Non-Intrusive Slide-Over Ask Coach Drawer (floats over Books/Reader without closing it) -->
+  <aside class="books-coach-drawer glass-panel hidden" id="booksCoachDrawer" aria-label="Book Coach">
+    <div class="bcd-head">
+      <div>
+        <strong>Ask Study Coach</strong>
+        <span id="booksCoachContextLabel">Class 10 NCERT Context</span>
+      </div>
+      <button type="button" class="modal-close-btn" id="closeBooksCoachDrawer" title="Close Coach">✕</button>
+    </div>
+    <div class="bcd-messages" id="booksCoachMsgs">
+      <div class="bcd-empty">Ask a question about this book, topic, or numerical — your book stays open right beside it.</div>
+    </div>
+    <form id="booksCoachForm" class="bcd-form">
+      <input type="text" id="booksCoachInput" placeholder="Ask about this chapter or formula..." autocomplete="off">
+      <button type="submit" class="btn-primary-sm" id="booksCoachSendBtn">Ask</button>
+    </form>
+  </aside>
+
+  <!-- Real 3-Year CBSE Question Paper & Marking Scheme Modal -->
+  <div class="modal-backdrop hidden" id="boardPaperModal" style="z-index: 999990;">
+    <div class="modal-card glass-card board-paper-shell">
+      <div class="magic-topbar">
+        <div class="magic-topbar-left">
+          <button type="button" class="btn-book-back" id="closeBoardPaperModal">← Back</button>
+          <strong id="boardPaperTitle">CBSE Board Paper</strong>
+        </div>
+        <div class="studio-subtabs" id="boardPaperYearTabs">
+          <button type="button" class="studio-tab-btn active" data-year="2025">2025</button>
+          <button type="button" class="studio-tab-btn" data-year="2024">2024</button>
+          <button type="button" class="studio-tab-btn" data-year="2023">2023</button>
+        </div>
+        <div class="magic-topbar-actions">
+          <button type="button" class="btn-magic-tool" id="bpToggleAnsBtn">Show Solutions</button>
+          <button type="button" class="btn-magic-finish" id="bpPrintBtn">Save PDF</button>
+        </div>
+      </div>
+      <div class="board-paper-body" id="boardPaperBody"></div>
+    </div>
+  </div>
+
+  <script src="app.js?v=4.5.0"></script>
   <script>
-    // PWA Auto-Updating Engine (v3.4.0)
+    // PWA Auto-Updating Engine (v4.5.0)
     // Checks for new deployments on every launch & tab switch, cleanly claiming clients
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', async () => {
         // Purge legacy caches on client if app version upgraded
-        const CURRENT_VERSION = 'synapse-os-v3.4.0';
+        const CURRENT_VERSION = 'synapse-os-v4.5.0';
         if (localStorage.getItem('synapse_pwa_version') !== CURRENT_VERSION) {
           if ('caches' in window) {
             const keys = await caches.keys();
@@ -1698,9 +1010,34 @@
           localStorage.setItem('synapse_pwa_version', CURRENT_VERSION);
         }
 
-        navigator.serviceWorker.register('/sw.js?v=3.4.0').then((reg) => {
-          // Immediately check for updates
+        // Auto-sync build SHA from Vercel deploy so installed PWAs always refresh new files without reinstalling
+        const checkServerDeployBuild = async (reg) => {
+          try {
+            if (!navigator.onLine) return;
+            const res = await fetch('/api/version?t=' + Date.now(), { cache: 'no-store' });
+            if (!res.ok) return;
+            const info = await res.json();
+            const serverBuild = info.build || info.version;
+            const localBuild = localStorage.getItem('synapse_deploy_build');
+            if (serverBuild && localBuild && localBuild !== serverBuild) {
+              localStorage.setItem('synapse_deploy_build', serverBuild);
+              if ('caches' in window) {
+                const keys = await caches.keys();
+                await Promise.all(keys.map(k => caches.delete(k)));
+              }
+              await reg?.update().catch(() => {});
+              window.location.reload();
+              return;
+            }
+            if (serverBuild && !localBuild) {
+              localStorage.setItem('synapse_deploy_build', serverBuild);
+            }
+          } catch (e) {}
+        };
+
+        navigator.serviceWorker.register('/sw.js?v=4.5.0', { updateViaCache: 'none' }).then((reg) => {
           reg.update().catch(() => {});
+          checkServerDeployBuild(reg);
 
           reg.addEventListener('updatefound', () => {
             const installing = reg.installing;
@@ -1727,7 +1064,10 @@
         // Background update check on returning to app
         document.addEventListener('visibilitychange', () => {
           if (document.visibilityState === 'visible') {
-            navigator.serviceWorker.getRegistration().then((reg) => reg?.update().catch(() => {}));
+            navigator.serviceWorker.getRegistration().then((reg) => {
+              reg?.update().catch(() => {});
+              checkServerDeployBuild(reg);
+            });
           }
         });
       });
