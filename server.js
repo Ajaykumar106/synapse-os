@@ -1756,6 +1756,7 @@ Rules for the SVG:
 app.post('/api/visual/interactive', async (req, res) => {
   const rawTopic = String(req.body?.prompt || req.body?.topic || '').trim().slice(0, 220);
   const className = String(req.body?.className || '').trim().slice(0, 24);
+  const isLightTheme = !/^dark$/i.test(String(req.body?.theme || 'light').trim());
   if (!rawTopic) return res.status(400).json({ error: 'Missing topic' });
 
   const topic = rawTopic
@@ -1763,7 +1764,7 @@ app.post('/api/visual/interactive', async (req, res) => {
     .replace(/\s+(?:visually|with\s+an\s+interactive[\s\S]*|step[\s-]by[\s-]step[\s\S]*)$/i, '')
     .trim() || rawTopic;
 
-  const cacheKey = crypto.createHash('sha1').update(`v2|${className}|${topic.toLowerCase()}`).digest('hex');
+  const cacheKey = crypto.createHash('sha1').update(`v3|${isLightTheme ? 'light' : 'dark'}|${className}|${topic.toLowerCase()}`).digest('hex');
   ensureDirSafe(VISUAL_CACHE_DIR);
   const cacheFile = path.join(VISUAL_CACHE_DIR, `interactive_${cacheKey}.json`);
   try {
@@ -1788,16 +1789,16 @@ CAPTION: <1 crisp learning takeaway sentence>
 Strict Rules:
 1. ZERO external scripts, stylesheets, images, or CDN URLs.
 2. Responsive full-width layout: body width 100%, NO fixed 320px/350px containers, NO horizontal overflow.
-3. Dark slate canvas (#0f172a), crisp white text (#f8fafc), luminous accents (#38bdf8, #10b981, #a78bfa, #f59e0b).
+3. ${isLightTheme ? 'Clean white studio canvas (#ffffff background, #f8fafc subtle card/SVG stage, dark ink text #18181b, crisp #0f766e teal, #2563eb blue, #7c3aed purple, #b45309 amber accents).' : 'Dark slate canvas (#0f172a background, #111827 SVG stage, crisp white text #f8fafc, luminous #38bdf8, #10b981, #a78bfa, #f59e0b accents).'}
 4. Include an inline responsive <svg viewBox="0 0 640 190" style="width:100%;height:auto;display:block"> with REAL labeled artwork/diagrams (sun/leaf/molecules, circuit, parabola, masses, cells, geometry—NOT blank boxes!) PLUS real interactive controls (clickable step tabs AND/OR slider) that dynamically update both the SVG diagram and a live formula/fact readout.
 5. Total height should fit cleanly inside ~295px without vertical scrolling.`;
 
     const out = await callFreeTextCompletion({
       systemPrompt,
-      userContent: `Build an interactive visual explainer widget for: ${topic}${className ? ` (${className})` : ''}`,
+      userContent: `Build an interactive visual + exam-revision explainer HTML widget for: ${topic}${className ? ` (${className})` : ''}`,
       maxTokens: 2600,
       temperature: 0.25,
-      taskType: 'math'
+      taskType: 'code'
     });
 
     const rawText = String(out?.raw || '');
@@ -1807,7 +1808,10 @@ Strict Rules:
     const rawHtml = (fenceMatch?.[1] || '').trim();
 
     if (rawHtml && /<(?:svg|canvas|button|input)/i.test(rawHtml) && !/<script[^>]+src=/i.test(rawHtml)) {
-      const fitStyle = '<style>html,body{margin:0;padding:10px;width:100%;max-width:100%;overflow-x:hidden;box-sizing:border-box;background:#0f172a;color:#f8fafc;font-family:system-ui,-apple-system,sans-serif}#widget,#container,.container,.wrap,.wrapper{width:100%!important;max-width:100%!important;height:auto!important;margin:0 auto!important;padding:0!important}svg{width:100%!important;max-width:100%!important;height:auto!important;display:block}</style>';
+      const themePaletteCss = isLightTheme
+        ? 'background:#ffffff;color:#18181b;'
+        : 'background:#0f172a;color:#f8fafc;';
+      const fitStyle = `<style>html,body{margin:0;padding:10px;width:100%;max-width:100%;overflow-x:hidden;box-sizing:border-box;${themePaletteCss}font-family:system-ui,-apple-system,sans-serif}#widget,#container,.container,.wrap,.wrapper{width:100%!important;max-width:100%!important;height:auto!important;margin:0 auto!important;padding:0!important}svg{width:100%!important;max-width:100%!important;height:auto!important;display:block}</style>`;
       const normHtml = rawHtml.includes('</head>') ? rawHtml.replace('</head>', fitStyle + '</head>') : fitStyle + rawHtml;
       const cleanTitle = (titleMatch?.[1] || `${topic} — Visual Explorer`).replace(/[*#`]/g, '').trim().slice(0, 64);
       const cleanCaption = (captionMatch?.[1] || 'Interactive visual explainer').replace(/[*#`]/g, '').trim().slice(0, 140);
@@ -1985,6 +1989,11 @@ function draw(active){
 }
 draw(0);
 </script></body></html>`;
+  }
+
+  if (isLightTheme) {
+    fallbackHtml = fallbackHtml
+      .replace('</head>', '<style>body{background:#ffffff!important;color:#18181b!important}.ctrl,.box,.card{background:#f4f4f5!important;color:#18181b!important;border-color:#e4e4e7!important}.tab{background:#f4f4f5!important;color:#27272a!important;border-color:#d4d4d8!important}.tab.active{background:#0f766e!important;color:#ffffff!important;border-color:#0f766e!important}.title,.step-h{color:#0f766e!important}.step-b{color:#27272a!important}svg{background:#f8fafc!important;border-color:#e4e4e7!important}svg text{fill:#18181b!important}</style></head>');
   }
 
   res.json({
@@ -2679,29 +2688,7 @@ app.get('/api/auth/me', (_req, res) => {
   res.json({ user: users[users.length - 1] || null });
 });
 
-// Synapse Pro Payment Verification & Plan Status Endpoints
-app.post('/api/payment/verify', (req, res) => {
-  const { plan = 'lifetime', reason = 'Direct checkout' } = req.body;
-  const payments = getJsonFile('payments.json', []);
-  const newPayment = {
-    id: 'pay_' + Date.now(),
-    plan,
-    amount: plan === 'monthly' ? 99 : 249,
-    currency: 'INR',
-    reason,
-    timestamp: new Date().toISOString(),
-    status: 'success'
-  };
-  payments.push(newPayment);
-  saveJsonFile('payments.json', payments);
-  res.json({ success: true, payment: newPayment });
-});
-
-app.get('/api/pro/status', (_req, res) => {
-  const payments = getJsonFile('payments.json', []);
-  const hasActivePayment = payments.some(p => p.status === 'success');
-  res.json({ isPro: hasActivePayment, payments });
-});
+// 100% Free Open-Access Architecture (No paywalls or subscriptions)
 
 // AI Engine Status (Cloud & Local)
 app.get(['/api/engine-status', '/engine-status'], async (_req, res) => {
@@ -3543,7 +3530,7 @@ function executeActionTags(fullText, sendEvent, userMessage = '', history = []) 
 }
 
 function getAssistantSystemPrompt(appContext = '') {
-  return `You are Synapse — a warm, patient favorite school teacher and study OS (Class 1–12 NCERT Textbooks, Notes, Solutions, Google/Wikipedia Search, and Interactive Practice) built so students truly understand concepts without needing separate guides or bots.
+  return `You are Synapse — a warm, patient favorite school teacher AND complete **Exam Preparation + Concept Mastery OS** (Class 1–12 NCERT Textbooks, Quick Remember Notes, Board PYQs, Full-Marks Model Answers, Answer Checking, and Interactive Visual Explorers). You don't just answer doubts — you actively prepare students to score full marks in school & board exams.
 
 TEACHER PEDAGOGY (WRITE SO ANY JUNIOR OR SCHOOL STUDENT UNDERSTANDS):
 - **Speak like a caring human teacher sitting next to the student**, never like a dry encyclopedia or robotic assistant. Use everyday, clear words and bold only key exam words.

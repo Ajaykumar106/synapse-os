@@ -263,18 +263,7 @@ const vaultCatPills = document.querySelectorAll('#vaultCatPills .vcat-pill');
 const vaultCardsGrid = document.getElementById('vaultCardsGrid');
 const vaultAskCoachBtn = document.getElementById('vaultAskCoachBtn');
 
-// Model Selector & Neural Engine DOM
-const aiModelSelect = document.getElementById('aiModelSelect');
-const modelActiveIcon = document.getElementById('modelActiveIcon');
-const modelStatusChip = document.getElementById('modelStatusChip');
-const modelStatusText = document.getElementById('modelStatusText');
-const modelDownloadCard = document.getElementById('modelDownloadCard');
-const modelDownloadTitle = document.getElementById('modelDownloadTitle');
-const modelDownloadSubtitle = document.getElementById('modelDownloadSubtitle');
-const modelDownloadPct = document.getElementById('modelDownloadPct');
-const modelProgressFill = document.getElementById('modelProgressFill');
-const modelDownloadLog = document.getElementById('modelDownloadLog');
-const modelCancelBtn = document.getElementById('modelCancelBtn');
+// Cloud $0 Free Multi-Model Router active (zero local WebGPU weight bloat)
 
 // ========================================================
 // 1. DEVICE DETECTOR & 5-THEME LUXURY ENGINE
@@ -2125,7 +2114,7 @@ async function attachAutoVisualCard(bubble, rawTopic, preferInteractive = false)
       const r = await fetch('/api/visual/interactive', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ topic, className: typeof activeVaultClass !== 'undefined' ? activeVaultClass : '' })
+        body: JSON.stringify({ topic, className: typeof activeVaultClass !== 'undefined' ? activeVaultClass : '', theme: document.documentElement.getAttribute('data-theme') || 'light' })
       });
       const j = await r.json();
       loader.remove();
@@ -2949,210 +2938,7 @@ userInput?.addEventListener('paste', (e) => {
 
 // ========================================================
 // ========================================================
-// 10A. ON-DEVICE COGNITIVE MODES (OFFLINE INTELLIGENCE)
-// 100% Client-Side Intelligence • Zero Server Tokens or Fees
-// ========================================================
-let webllm = null;
-let activeNeuralEngine = null;
-let currentLoadedModelKey = 'fast';
-let isModelLoading = false;
-let gpuSupported = false;
-let hasShaderF16 = false;
-
-// Check hardware acceleration internally
-async function initWebGPUDetection() {
-  if (!navigator.gpu) {
-    gpuSupported = false;
-    return;
-  }
-  try {
-    const adapter = await navigator.gpu.requestAdapter();
-    if (adapter) {
-      gpuSupported = true;
-      hasShaderF16 = adapter.features.has('shader-f16');
-    }
-  } catch (e) {
-    gpuSupported = false;
-  }
-}
-initWebGPUDetection();
-
-function getNeuralModelId(key) {
-  if (key === 'qwen') {
-    return hasShaderF16 ? 'Qwen2.5-0.5B-Instruct-q4f16_1-MLC' : 'Qwen2.5-0.5B-Instruct-q4f32_1-MLC';
-  }
-  if (key === 'llama') {
-    return hasShaderF16 ? 'Llama-3.2-1B-Instruct-q4f16_1-MLC' : 'Llama-3.2-1B-Instruct-q4f32_1-MLC';
-  }
-  if (key === 'smol') {
-    return hasShaderF16 ? 'SmolLM2-360M-Instruct-q4f16_1-MLC' : 'SmolLM2-360M-Instruct-q4f32_1-MLC';
-  }
-  return null;
-}
-
-async function switchAIModel(selectedKey) {
-  if (selectedKey === 'fast') {
-    currentLoadedModelKey = 'fast';
-    if (modelActiveIcon) modelActiveIcon.textContent = '⚡';
-    if (modelStatusChip) {
-      modelStatusChip.className = 'model-status-chip';
-      modelStatusText.textContent = 'Ready (Offline)';
-    }
-    modelDownloadCard?.classList.add('hidden');
-    return true;
-  }
-
-  // Check hardware acceleration availability
-  if (!navigator.gpu) {
-    showToast('Using high-speed Synapse Instant offline study modules.', 'info', '⚡');
-    if (aiModelSelect) aiModelSelect.value = 'fast';
-    return false;
-  }
-
-  const modelId = getNeuralModelId(selectedKey);
-  if (!modelId) {
-    if (aiModelSelect) aiModelSelect.value = 'fast';
-    return false;
-  }
-
-  const icons = { qwen: '🧠', llama: '🎯', smol: '💎' };
-  const names = { qwen: 'Synapse Deep Logic', llama: 'Synapse Focus Coach', smol: 'Synapse Ultra-Lite' };
-  const icon = icons[selectedKey] || '🧠';
-  const name = names[selectedKey] || 'Neural Mode';
-
-  if (modelActiveIcon) modelActiveIcon.textContent = icon;
-  if (modelStatusChip) {
-    modelStatusChip.className = 'model-status-chip loading';
-    modelStatusText.textContent = 'Activating...';
-  }
-
-  if (modelDownloadCard) {
-    modelDownloadCard.classList.remove('hidden');
-    modelDownloadTitle.textContent = `⚡ Preparing ${name}...`;
-    modelDownloadSubtitle.textContent = 'Optimizing cognitive weights for permanent offline use. Zero future data usage.';
-    modelDownloadPct.textContent = '0%';
-    modelProgressFill.style.width = '0%';
-    modelDownloadLog.textContent = 'Initializing local intelligence engine...';
-  }
-
-  isModelLoading = true;
-
-  try {
-    if (!webllm) {
-      if (modelDownloadLog) modelDownloadLog.textContent = 'Loading local intelligence core...';
-      webllm = await import('https://esm.run/@mlc-ai/web-llm');
-    }
-
-    const initProgressCallback = (report) => {
-      const pct = Math.round((report.progress || 0) * 100);
-      if (modelDownloadPct) modelDownloadPct.textContent = `${pct}%`;
-      if (modelProgressFill) modelProgressFill.style.width = `${pct}%`;
-      if (modelDownloadLog) modelDownloadLog.textContent = `Optimizing local neural parameters (${pct}%)...`;
-    };
-
-    activeNeuralEngine = await webllm.CreateMLCEngine(modelId, {
-      initProgressCallback
-    });
-
-    currentLoadedModelKey = selectedKey;
-    isModelLoading = false;
-
-    if (modelStatusChip) {
-      modelStatusChip.className = 'model-status-chip';
-      modelStatusText.textContent = 'Ready (Offline)';
-    }
-    if (modelDownloadCard) {
-      modelDownloadCard.classList.add('hidden');
-    }
-    return true;
-  } catch (err) {
-    console.warn('Local engine initialization notice:', err);
-    isModelLoading = false;
-    if (modelDownloadCard) {
-      modelDownloadTitle.textContent = '⚡ Instant Mode Active';
-      modelDownloadLog.textContent = 'Ready for instant responses.';
-      setTimeout(() => {
-        modelDownloadCard.classList.add('hidden');
-      }, 2500);
-    }
-    if (aiModelSelect) aiModelSelect.value = 'fast';
-    currentLoadedModelKey = 'fast';
-    if (modelStatusChip) {
-      modelStatusChip.className = 'model-status-chip';
-      modelStatusText.textContent = 'Ready (Offline)';
-    }
-    if (modelActiveIcon) modelActiveIcon.textContent = '⚡';
-    return false;
-  }
-}
-
-aiModelSelect?.addEventListener('change', (e) => {
-  switchAIModel(e.target.value);
-});
-
-modelCancelBtn?.addEventListener('click', () => {
-  if (aiModelSelect) aiModelSelect.value = 'fast';
-  switchAIModel('fast');
-});
-
-async function handleNeuralModelGeneration(text, wrap, bubble) {
-  let fullReply = '';
-  try {
-    if (!activeNeuralEngine || currentLoadedModelKey !== aiModelSelect.value) {
-      bubble.innerHTML = `<em>Activating ${aiModelSelect.options[aiModelSelect.selectedIndex].text}...</em>`;
-      const loaded = await switchAIModel(aiModelSelect.value);
-      if (!loaded) throw new Error('Local engine switch error');
-    }
-
-    bubble.innerHTML = '<em>Thinking and reasoning on-device...</em>';
-
-    const systemPrompt = `You are Synapse, the user's sharp, friendly AI study companion and all-rounder dost.
-1. Talk like a smart, warm friend/dost in punchy Hinglish or English matching the user.
-2. For quick queries, give direct 2-4 line answers with bold keywords.
-3. For math & physics numericals, state Formula -> Step-by-Step calculation -> Final answer with SI units -> Exam Pitfalls.
-4. For routines or concepts, provide clean bullet points. Never be robotic.`;
-
-    const messages = [
-      { role: 'system', content: systemPrompt },
-      { role: 'user', content: text }
-    ];
-
-    const isMathOrTechnical = /(?:calculate|solve|derive|numerical|formula|velocity|acceleration|momentum|gravity|integral|derivative|code|function|algorithm|\d+\s*[-+*/^]\s*\d+)/i.test(text);
-    const dynamicTemp = isMathOrTechnical ? 0.35 : 0.65;
-
-    const stream = await activeNeuralEngine.chat.completions.create({
-      messages,
-      stream: true,
-      temperature: dynamicTemp,
-      max_tokens: 1200
-    });
-
-    for await (const chunk of stream) {
-      const delta = chunk.choices[0]?.delta?.content || '';
-      if (delta) {
-        fullReply += delta;
-        bubble.innerHTML = formatMarkdown(fullReply);
-        messagesContainer.scrollTop = messagesContainer.scrollHeight;
-      }
-    }
-
-    if (!fullReply.trim()) {
-      fullReply = "I have processed your query with the on-device engine. Let me know if you would like me to elaborate further on this topic!";
-      bubble.innerHTML = formatMarkdown(fullReply);
-    }
-
-    appendActionDock(wrap, text, fullReply);
-    try { recordAssistantResponse(fullReply, text); } catch (e) {}
-  } catch (err) {
-    bubble.innerHTML = '<em>Consulting Synapse Instant study coach...</em>';
-    const fastReply = getClientOfflineCoachReply(text);
-    setTimeout(() => {
-      bubble.innerHTML = formatMarkdown(fastReply);
-      appendActionDock(wrap, text, fastReply);
-      try { recordAssistantResponse(fastReply, text); } catch (e) {}
-    }, 500);
-  }
-}
+// Lightweight Instant Offline Fallback active (zero heavy WebGPU downloads)
 
 chatForm.addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -3524,43 +3310,13 @@ chatForm.addEventListener('submit', async (e) => {
       } catch (e) {}
     }
   } catch (err) {
-    // True Offline Engine: On-device WebGPU LLM (if installed) + Local Knowledge Vault / Notes RAG
-    if (webLlmEngine) {
-      try {
-        bubble.innerHTML = '<em>Thinking offline on your device...</em>';
-        const isMathOffline = /(?:calculate|solve|derive|numerical|formula|velocity|acceleration|momentum|gravity|integral|derivative|code|function|algorithm|\d+\s*[-+*/^]\s*\d+)/i.test(promptText);
-        const dynamicOfflineTemp = isMathOffline ? 0.25 : 0.65;
-        const chunks = await webLlmEngine.chat.completions.create({
-          messages: [
-            { role: 'system', content: 'You are Synapse, a smart conversational study mentor. Talk naturally, explain clearly, and optionally include a [[QUIZ: Q | A | B | C | D | idx | Why]] or ```mermaid flowchart, and end with [[CHIPS: Next 1 | Next 2 | Next 3]].' },
-            ...chatSessionHistory.slice(-8).map(h => ({ role: h.role, content: h.content })),
-            { role: 'user', content: promptText }
-          ],
-          stream: true,
-          temperature: dynamicOfflineTemp,
-          max_tokens: 1500
-        });
-
-        fullReply = '';
-        for await (const chunk of chunks) {
-          const delta = chunk.choices[0]?.delta?.content || '';
-          fullReply += delta;
-          bubble.innerHTML = formatMarkdown(fullReply);
-          messagesContainer.scrollTop = messagesContainer.scrollHeight;
-        }
-      } catch (webLlmErr) {
-        fullReply = getClientOfflineCoachReply(promptText);
-        bubble.innerHTML = formatMarkdown(fullReply);
-      }
+    const offlineReply = getClientOfflineCoachReply(promptText);
+    if (offlineReply) {
+      fullReply = offlineReply;
+      bubble.innerHTML = formatMarkdown(fullReply);
     } else {
-      const offlineReply = getClientOfflineCoachReply(promptText);
-      if (offlineReply) {
-        fullReply = offlineReply;
-        bubble.innerHTML = formatMarkdown(fullReply);
-      } else {
-        fullReply = `⚠️ **Connection Notice:** Unable to reach the AI server.\n\nPlease check your connection or ensure the server is active, then tap **Retry**.`;
-        bubble.innerHTML = formatMarkdown(fullReply);
-      }
+      fullReply = `⚠️ **Connection Notice:** Unable to reach the AI server.\n\nPlease check your connection or ensure the server is active, then tap **Retry**.`;
+      bubble.innerHTML = formatMarkdown(fullReply);
     }
 
     if (!fullReply.startsWith('⚠️')) {
@@ -5413,17 +5169,17 @@ function initCreateToolsMenu() {
     const clean = String(rawTopic || '').trim();
     const templates = {
       interactive: clean
-        ? `Explain ${clean} (${activeVaultClass}) visually with an interactive step-by-step explorer and key points.`
+        ? `Explain ${clean} (${activeVaultClass}) visually with an interactive step-by-step explorer and exam key points.`
         : `Explain with an interactive visual explorer (${activeVaultClass}): `,
+      exam: clean
+        ? `Prepare me for exams on ${clean} (${activeVaultClass}): give 3 high-probability Board/PYQ questions (2-mark, 3-mark & 5-mark) with complete full-marks model answers, formulas, and common mistakes to avoid.`
+        : `Give Board Exam Q&A and PYQs for (${activeVaultClass}): `,
       diagram: clean
         ? `Explain ${clean} (${activeVaultClass}) with a labeled concept diagram and crisp exam notes.`
         : `Explain with a labeled visual diagram (${activeVaultClass}): `,
-      flashcards: clean
-        ? `Create quick memory flashcards and key formulas for ${clean} (${activeVaultClass}).`
-        : `Create flashcards and formulas for: `,
       quiz: clean
-        ? `Give me interactive practice quiz questions with full answers for ${clean} (${activeVaultClass}).`
-        : `Give me a practice quiz on: `
+        ? `Give Quick Remember notes + formulas + interactive exam quiz questions with answers for ${clean} (${activeVaultClass}).`
+        : `Give Quick Remember notes and quiz on: `
     };
     menu.classList.add('hidden');
     if (userInput) {
@@ -5862,119 +5618,6 @@ function checkDailyStreakGoal(completedMinutes) {
 }
 
 // ========================================================
-// 5. IN-BROWSER WEBGPU OFFLINE AI ENGINE (WEBLLM)
-// ========================================================
-let webLlmEngine = null;
-let isWebLlmLoading = false;
-
-async function checkWebGpuSupport() {
-  const badge = document.getElementById('webgpuSupportBadge');
-  if (!badge) return;
-  if ('gpu' in navigator) {
-    badge.textContent = '🟢 WebGPU Supported';
-    badge.style.background = 'rgba(16, 185, 129, 0.15)';
-    badge.style.color = '#10b981';
-  } else {
-    badge.textContent = '⚠️ WebGPU Unavailable (Fallback Active)';
-    badge.style.background = 'rgba(239, 68, 68, 0.15)';
-    badge.style.color = '#ef4444';
-  }
-}
-
-async function autoRestoreWebLlmIfCached() {
-  // Never hijack or initialize local WebLLM when user is online with active backend
-  if (navigator.onLine) return;
-  if (localStorage.getItem('synapse_webllm_ready') === 'true' && 'gpu' in navigator) {
-    if (!gpuSupported) await initWebGPUDetection();
-    const savedModelId = localStorage.getItem('synapse_webllm_model') || (hasShaderF16 ? 'Qwen2.5-0.5B-Instruct-q4f16_1-MLC' : 'Qwen2.5-0.5B-Instruct-q4f32_1-MLC');
-    try {
-      const webllm = await import('https://esm.run/@mlc-ai/web-llm');
-      webLlmEngine = await webllm.CreateMLCEngine(savedModelId);
-      console.log('⚡ Offline WebGPU engine auto-restored from local cache.');
-      const downloadBtn = document.getElementById('downloadWebLlmBtn');
-      if (downloadBtn) {
-        downloadBtn.textContent = '✅ Offline Brain Ready';
-        downloadBtn.style.background = '#10b981';
-      }
-    } catch (e) {
-      console.warn('WebLLM auto-restore notice:', e);
-    }
-  }
-}
-
-async function initWebLlmDownload() {
-  const downloadBtn = document.getElementById('downloadWebLlmBtn');
-  const modelSelect = document.getElementById('webLlmModelSelect');
-  const progressBox = document.getElementById('webLlmProgressBox');
-  const progressText = document.getElementById('webLlmProgressText');
-  const progressBar = document.getElementById('webLlmProgressBar');
-  const progressPercent = document.getElementById('webLlmProgressPercent');
-
-  if (!('gpu' in navigator)) {
-    showToast('WebGPU not enabled on this mobile browser. Built-in 0MB offline brain is active!', 'info', '📱', 4000);
-    return;
-  }
-
-  if (!gpuSupported) {
-    await initWebGPUDetection();
-  }
-
-  let selectedRaw = modelSelect?.value || 'SmolLM2-360M-Instruct-q4f16_1-MLC';
-  let modelId = selectedRaw;
-
-  // Normalize model ID and apply shader-f16 compatibility fallback for mobile devices
-  if (selectedRaw.includes('Qwen2-') || selectedRaw.includes('Qwen2.5-')) {
-    modelId = hasShaderF16 ? 'Qwen2.5-0.5B-Instruct-q4f16_1-MLC' : 'Qwen2.5-0.5B-Instruct-q4f32_1-MLC';
-  } else if (selectedRaw.includes('Llama-3.2-')) {
-    modelId = hasShaderF16 ? 'Llama-3.2-1B-Instruct-q4f16_1-MLC' : 'Llama-3.2-1B-Instruct-q4f32_1-MLC';
-  } else if (selectedRaw.includes('SmolLM2-')) {
-    modelId = hasShaderF16 ? 'SmolLM2-360M-Instruct-q4f16_1-MLC' : 'SmolLM2-360M-Instruct-q4f32_1-MLC';
-  } else if (!hasShaderF16 && modelId.includes('q4f16_1')) {
-    modelId = modelId.replace('q4f16_1', 'q4f32_1');
-  }
-
-  isWebLlmLoading = true;
-  if (downloadBtn) {
-    downloadBtn.disabled = true;
-    downloadBtn.textContent = '⏳ Loading...';
-  }
-  progressBox?.classList.remove('hidden');
-
-  try {
-    const webllm = await import('https://esm.run/@mlc-ai/web-llm');
-    webLlmEngine = await webllm.CreateMLCEngine(modelId, {
-      initProgressCallback: (report) => {
-        const pct = Math.round((report.progress || 0) * 100);
-        if (progressPercent) progressPercent.textContent = `${pct}%`;
-        if (progressBar) progressBar.style.width = `${pct}%`;
-        if (progressText) progressText.textContent = (report.text || 'Loading...').slice(0, 42) + ((report.text || '').length > 42 ? '...' : '');
-      }
-    });
-
-    localStorage.setItem('synapse_webllm_ready', 'true');
-    localStorage.setItem('synapse_webllm_model', modelId);
-    if (downloadBtn) {
-      downloadBtn.textContent = '✅ Offline Brain Ready';
-      downloadBtn.style.background = '#10b981';
-      downloadBtn.disabled = false;
-    }
-    if (progressText) progressText.textContent = 'Brain downloaded! You can now chat in 100% Airplane Mode.';
-    launchConfettiBurst();
-    showToast('🎉 Success! Offline Neural Brain ready. You can now chat in 100% Airplane Mode!', 'success', '🧠', 5000);
-  } catch (err) {
-    console.warn('WebLLM init notice:', err);
-    if (downloadBtn) {
-      downloadBtn.disabled = false;
-      downloadBtn.textContent = '❌ Retry Download';
-    }
-    if (progressText) {
-      progressText.textContent = `Download notice: ${err?.message || err}. (Built-in 0MB offline brain remains active!)`;
-    }
-  } finally {
-    isWebLlmLoading = false;
-  }
-}
-
 // ========================================================
 // 7. STUDENT AUTHENTICATION & USER PROFILE CONTROLLER
 // ========================================================
@@ -7012,7 +6655,7 @@ function renderVisualLabAndGameView() {
       const r = await fetch('/api/visual/interactive', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ topic: promptVal, className: activeVaultClass })
+        body: JSON.stringify({ topic: promptVal, className: activeVaultClass, theme: document.documentElement.getAttribute('data-theme') || 'light' })
       });
       const j = await r.json();
       if (j.html) {
