@@ -4,13 +4,29 @@ import fs from 'fs';
 import path from 'path';
 import os from 'os';
 import crypto from 'crypto';
-import PDFDocument from 'pdfkit';
 import { createRequire } from 'module';
 import { fileURLToPath } from 'url';
 import { spawn } from 'child_process';
 
 const require = createRequire(import.meta.url);
-const { PDFParse } = require('pdf-parse');
+
+// Lazy-loaded heavy PDF engines (prevents serverless cold-start crashes if optional native DOMMatrix/canvas bindings are absent)
+let _PDFDocument = null;
+async function getPdfDocumentClass() {
+  if (!_PDFDocument) {
+    const mod = await import('pdfkit');
+    _PDFDocument = mod.default || mod;
+  }
+  return _PDFDocument;
+}
+function getPdfParseClass() {
+  try {
+    const mod = require('pdf-parse');
+    return mod.PDFParse || null;
+  } catch {
+    return null;
+  }
+}
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -750,13 +766,14 @@ app.post('/api/browse', async (req, res) => {
 });
 
 // Real Multi-Page Binary PDF Generator (1 Question + Solution per Page)
-app.post('/api/export/pdf', (req, res) => {
+app.post('/api/export/pdf', async (req, res) => {
   try {
     const { title = 'Synapse Study Pack', filename = 'synapse_study_pack.pdf', pages = [] } = req.body || {};
     if (!Array.isArray(pages) || pages.length === 0) {
       return res.status(400).json({ error: 'At least 1 question page is required to generate PDF.' });
     }
 
+    const PDFDocument = await getPdfDocumentClass();
     const safeFile = filename.toLowerCase().replace(/[^a-z0-9._-]+/g, '_').replace(/\.pdf$/i, '') + '.pdf';
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `attachment; filename="${safeFile}"`);
@@ -963,7 +980,8 @@ async function extractNcertChapterPdfText(className, pdfFile) {
   }
   try {
     const buf = await getNcertPdfBuffer(className, pdfFile);
-    if (!buf) return { text: '', pages: 0, pdfUrl };
+    const PDFParse = getPdfParseClass();
+    if (!buf || !PDFParse) return { text: '', pages: 0, pdfUrl };
     const parser = new PDFParse({ data: buf });
     const parsed = await parser.getText();
     await parser.destroy();
