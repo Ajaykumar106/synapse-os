@@ -1044,7 +1044,7 @@ async function matchNcertBookAndChapter(query = '', preferredClass = '') {
     const prefNumMatch = String(preferredClass || '').match(/\d+/);
     const prefCls = prefNumMatch ? `Class ${prefNumMatch[0]}` : 'Class 10';
 
-    const STOP_WORDS = new Set(['what', 'explain', 'notes', 'note', 'chapter', 'book', 'question', 'questions', 'answer', 'answers', 'give', 'solve', 'about', 'from', 'class', 'summary', 'ncert', 'make', 'help', 'tell', 'with', 'this', 'that', 'have', 'proper', 'easy', 'for', 'and', 'the', 'into', 'how', 'why', 'can', 'visual', 'visually', 'interactive', 'explorer', 'diagram', 'step', 'key', 'points', 'quiz', 'formulas', 'quick']);
+    const STOP_WORDS = new Set(['who', 'when', 'where', 'which', 'does', 'what', 'explain', 'notes', 'note', 'chapter', 'book', 'question', 'questions', 'answer', 'answers', 'give', 'solve', 'about', 'from', 'class', 'summary', 'ncert', 'make', 'help', 'tell', 'with', 'this', 'that', 'have', 'proper', 'easy', 'for', 'and', 'the', 'into', 'how', 'why', 'can', 'visual', 'visually', 'interactive', 'explorer', 'diagram', 'step', 'key', 'points', 'quiz', 'formulas', 'quick']);
     const cleanWords = q.replace(/[^a-z0-9\s]/g, ' ').split(/\s+/)
       .filter(w => w.length >= 3 && !STOP_WORDS.has(w));
     if (!cleanWords.length) return null;
@@ -4282,7 +4282,7 @@ async function fetchGoogleNewsHeadlines(query) {
           title: cleanTitle,
           url: linkMatch ? linkMatch[1].trim() : '',
           pubDate: dateMatch ? dateMatch[1].replace(/\s*\+\d{4}$/, '').trim() : '',
-          source: sourceMatch ? sourceMatch[1].trim() : 'Google News'
+          source: sourceMatch ? sourceMatch[1].replace(/&amp;/g, '&').trim() : 'Google News'
         });
       }
     }
