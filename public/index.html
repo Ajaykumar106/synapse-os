@@ -19,7 +19,7 @@
   <link rel="manifest" href="/manifest.json?v=3.2.6">
   <meta name="theme-color" content="#111113" media="(prefers-color-scheme: dark)">
   <meta name="theme-color" content="#faf9f5" media="(prefers-color-scheme: light)">
-  <link rel="stylesheet" href="/style.css?v=4.5.0">
+  <link rel="stylesheet" href="/style.css?v=4.6.0">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -446,7 +446,7 @@
         <div class="sidebar-legal-row">
           <a href="/privacy.html" target="_blank" rel="noopener noreferrer" class="privacy-link">Privacy</a>
           <span class="privacy-link-sep">·</span>
-          <span class="privacy-link">v4.5.0</span>
+          <span class="privacy-link">v4.6.0</span>
         </div>
       </div>
     </aside>
@@ -992,14 +992,14 @@
     </div>
   </div>
 
-  <script src="app.js?v=4.5.0"></script>
+  <script src="app.js?v=4.6.0"></script>
   <script>
-    // PWA Auto-Updating Engine (v4.5.0)
+    // PWA Auto-Updating Engine (v4.6.0)
     // Checks for new deployments on every launch & tab switch, cleanly claiming clients
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', async () => {
         // Purge legacy caches on client if app version upgraded
-        const CURRENT_VERSION = 'synapse-os-v4.5.0';
+        const CURRENT_VERSION = 'synapse-os-v4.6.0';
         if (localStorage.getItem('synapse_pwa_version') !== CURRENT_VERSION) {
           if ('caches' in window) {
             const keys = await caches.keys();
@@ -1035,7 +1035,7 @@
           } catch (e) {}
         };
 
-        navigator.serviceWorker.register('/sw.js?v=4.5.0', { updateViaCache: 'none' }).then((reg) => {
+        navigator.serviceWorker.register('/sw.js?v=4.6.0', { updateViaCache: 'none' }).then((reg) => {
           reg.update().catch(() => {});
           checkServerDeployBuild(reg);
 

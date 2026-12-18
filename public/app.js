@@ -244,11 +244,6 @@ const alarmMessage = document.getElementById('alarmMessage');
 const alarmSnoozeBtn = document.getElementById('alarmSnoozeBtn');
 const alarmDismissBtn = document.getElementById('alarmDismissBtn');
 
-const phoneModal = document.getElementById('phoneModal');
-const openPhoneModalBtn = document.getElementById('openPhoneModalBtn');
-const closePhoneModal = document.getElementById('closePhoneModal');
-const phoneUrlInput = document.getElementById('phoneUrlInput');
-const copyPhoneUrlBtn = document.getElementById('copyPhoneUrlBtn');
 const deviceIndicator = document.getElementById('deviceIndicator');
 const quickGoogleBtn = document.getElementById('quickGoogleBtn');
 
@@ -704,11 +699,31 @@ document.getElementById('clearDoneTasksBtn')?.addEventListener('click', async ()
   showToast(`Cleared ${completedIds.length} completed task(s).`, 'success');
 });
 
+function mergeLocalWithServer(serverList, storageKey, deletedKey) {
+  let localList = [];
+  let deleted = new Set();
+  try { localList = JSON.parse(localStorage.getItem(storageKey) || '[]'); } catch {}
+  try { deleted = new Set(JSON.parse(localStorage.getItem(deletedKey) || '[]')); } catch {}
+  const map = new Map();
+  if (Array.isArray(serverList)) {
+    serverList.forEach(item => {
+      if (item && item.id && !deleted.has(item.id)) map.set(item.id, item);
+    });
+  }
+  if (Array.isArray(localList)) {
+    localList.forEach(item => {
+      if (item && item.id && !deleted.has(item.id) && !map.has(item.id)) map.set(item.id, item);
+    });
+  }
+  return Array.from(map.values());
+}
+
 async function fetchTasks() {
   try {
     const res = await fetch('/api/tasks');
     if (res.ok) {
-      tasks = await res.json();
+      const serverTasks = await res.json();
+      tasks = mergeLocalWithServer(serverTasks, 'synapse_tasks', 'synapse_deleted_tasks');
       localStorage.setItem('synapse_tasks', JSON.stringify(tasks));
       renderTasks();
       return;
@@ -793,8 +808,15 @@ window.toggleTask = async (id) => {
 };
 
 window.deleteTask = async (id) => {
-  await fetch(`/api/tasks/${id}`, { method: 'DELETE' });
-  fetchTasks();
+  try {
+    const del = new Set(JSON.parse(localStorage.getItem('synapse_deleted_tasks') || '[]'));
+    del.add(id);
+    localStorage.setItem('synapse_deleted_tasks', JSON.stringify(Array.from(del).slice(-100)));
+  } catch {}
+  tasks = tasks.filter(t => t.id !== id);
+  localStorage.setItem('synapse_tasks', JSON.stringify(tasks));
+  renderTasks();
+  await fetch(`/api/tasks/${id}`, { method: 'DELETE' }).catch(() => {});
 };
 
 addTaskForm.addEventListener('submit', async (e) => {
@@ -818,7 +840,8 @@ async function fetchNotes() {
   try {
     const res = await fetch('/api/notes');
     if (res.ok) {
-      notes = await res.json();
+      const serverNotes = await res.json();
+      notes = mergeLocalWithServer(serverNotes, 'synapse_notes', 'synapse_deleted_notes');
       localStorage.setItem('synapse_notes', JSON.stringify(notes));
       renderNotes();
       return;
@@ -1031,8 +1054,15 @@ window.copyNoteText = (id) => {
 };
 
 window.deleteNote = async (id) => {
-  await fetch(`/api/notes/${id}`, { method: 'DELETE' });
-  fetchNotes();
+  try {
+    const del = new Set(JSON.parse(localStorage.getItem('synapse_deleted_notes') || '[]'));
+    del.add(id);
+    localStorage.setItem('synapse_deleted_notes', JSON.stringify(Array.from(del).slice(-100)));
+  } catch {}
+  notes = notes.filter(n => n.id !== id);
+  localStorage.setItem('synapse_notes', JSON.stringify(notes));
+  renderNotes(searchNotesInput?.value || '');
+  await fetch(`/api/notes/${id}`, { method: 'DELETE' }).catch(() => {});
 };
 
 addNoteForm.addEventListener('submit', async (e) => {
@@ -1483,11 +1513,14 @@ function formatMarkdown(text) {
   html = html.replace(/^## (.*$)/gim, '<h3 style="margin:14px 0 8px; color:var(--text-main); font-weight:800; font-size:15.5px;">$1</h3>');
   html = html.replace(/^# (.*$)/gim, '<h2 style="margin:16px 0 10px; color:var(--text-main); font-weight:800; font-size:17px;">$1</h2>');
 
-  // Markdown Tables
+  // Allow safe <br> breaks returned by models inside prose or tables
+  html = html.replace(/&lt;br\s*\/?&gt;/gi, '<br>');
+
+  // Markdown Tables (responsive light/dark studio styling)
   html = html.replace(/((?:\|[^\n]+\|\r?\n)+)/g, (match) => {
     const rows = match.trim().split('\n').map(r => r.trim()).filter(Boolean);
     if (rows.length < 2) return match;
-    let tableHtml = '<div style="overflow-x:auto; margin:8px 0;"><table style="width:100%; border-collapse:collapse; font-size:12px; background:rgba(0,0,0,0.2); border-radius:6px; overflow:hidden;">';
+    let tableHtml = '<div style="overflow-x:auto; margin:10px 0;"><table style="width:100%; border-collapse:collapse; font-size:12.5px; background:var(--glass-panel); color:var(--text-main); border:1px solid var(--glass-border); border-radius:8px; overflow:hidden;">';
     let isHeader = true;
     for (let i = 0; i < rows.length; i++) {
       const row = rows[i];
@@ -1499,9 +1532,9 @@ function formatMarkdown(text) {
       tableHtml += '<tr>';
       cols.forEach(col => {
         if (isHeader) {
-          tableHtml += `<th style="padding:6px 10px; background:rgba(59,130,246,0.15); border:1px solid rgba(255,255,255,0.08); text-align:left; font-weight:700;">${col}</th>`;
+          tableHtml += `<th style="padding:7px 10px; background:var(--primary-light); color:var(--primary); border:1px solid var(--glass-border); text-align:left; font-weight:700; white-space:nowrap;">${col}</th>`;
         } else {
-          tableHtml += `<td style="padding:6px 10px; border:1px solid rgba(255,255,255,0.08);">${col}</td>`;
+          tableHtml += `<td style="padding:7px 10px; border:1px solid var(--glass-border); vertical-align:top; line-height:1.55;">${col}</td>`;
         }
       });
       tableHtml += '</tr>';
@@ -2380,9 +2413,11 @@ function prependResearchCard(bubble, research) {
   const existing = bubble.querySelector('.chat-research-card');
   if (existing) existing.remove();
 
-  const hasImage = Boolean(research.imageUrl);
+  const imgs = Array.isArray(research.images) && research.images.length
+    ? research.images
+    : (research.imageUrl ? [research.imageUrl] : []);
   const sources = (Array.isArray(research.sources) ? research.sources : []).filter(s => s && isCleanClientSourceUrl(s.url));
-  if (!hasImage && sources.length === 0) return;
+  if (!imgs.length && sources.length === 0) return;
 
   const card = document.createElement('details');
   card.className = 'chat-research-card chat-sources-strip';
@@ -2390,7 +2425,7 @@ function prependResearchCard(bubble, research) {
     <summary class="research-card-summary">
       <span class="research-summary-left">
         <span class="research-summary-dot"></span>
-        <span>${sources.length} Source${sources.length === 1 ? '' : 's'} checked</span>
+        <span>${sources.length} Source${sources.length === 1 ? '' : 's'}${imgs.length ? ' · Images' : ''}</span>
       </span>
       <span class="research-summary-chevron">▾</span>
     </summary>
@@ -2398,19 +2433,25 @@ function prependResearchCard(bubble, research) {
   `;
 
   const row = card.querySelector('.research-media-row');
-  if (hasImage) {
-    const link = document.createElement('a');
-    link.href = research.imageUrl;
-    link.target = '_blank';
-    link.rel = 'noopener noreferrer';
-    link.className = 'research-ref-thumb-link';
-    const img = document.createElement('img');
-    img.src = research.imageUrl;
-    img.alt = research.title || 'Reference image';
-    img.className = 'research-ref-thumb';
-    img.onerror = () => link.remove();
-    link.appendChild(img);
-    row.appendChild(link);
+  if (imgs.length) {
+    const imgsWrap = document.createElement('div');
+    imgsWrap.className = 'research-imgs-row';
+    imgs.slice(0, 3).forEach((imgUrl) => {
+      const link = document.createElement('a');
+      link.href = imgUrl;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.className = 'research-ref-thumb-link';
+      const img = document.createElement('img');
+      img.src = imgUrl;
+      img.alt = research.title || 'Reference image';
+      img.loading = 'lazy';
+      img.className = 'research-ref-thumb';
+      img.onerror = () => link.remove();
+      link.appendChild(img);
+      imgsWrap.appendChild(link);
+    });
+    row.appendChild(imgsWrap);
   }
 
   const list = document.createElement('div');
@@ -2677,27 +2718,7 @@ async function extractTextFromPdf(file) {
   return { text: fullText.trim(), pages: pdf.numPages };
 }
 
-async function loadTesseract() {
-  if (window.Tesseract) return window.Tesseract;
-  return new Promise((resolve, reject) => {
-    const script = document.createElement('script');
-    script.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
-    script.onload = () => resolve(window.Tesseract);
-    script.onerror = () => reject(new Error('Could not load OCR image scanner'));
-    document.head.appendChild(script);
-  });
-}
-
-async function extractTextFromImage(file) {
-  const tesseract = await loadTesseract();
-  const dataUrl = await new Promise((resolve) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result);
-    reader.readAsDataURL(file);
-  });
-  const res = await tesseract.recognize(dataUrl, 'eng');
-  return { text: res.data.text.trim(), dataUrl };
-}
+// Vision images handled natively via Groq Qwen Vision (zero Tesseract WASM overhead)
 
 async function compressImageToDataUrl(file, maxDim = 1200, quality = 0.80) {
   const rawDataUrl = await new Promise((resolve, reject) => {
@@ -3739,19 +3760,7 @@ flowchart LR
     }
   }
 
-  if (typeof vaultKnowledgeBase !== 'undefined' && Array.isArray(vaultKnowledgeBase) && queryWords.length > 0) {
-    const matchedVault = vaultKnowledgeBase.find(card => {
-      const hay = `${card.title} ${card.subtitle} ${card.summary} ${(card.keyPoints || []).join(' ')}`.toLowerCase();
-      return queryWords.some(w => hay.includes(w));
-    });
-    if (matchedVault) {
-      const bullets = (matchedVault.keyPoints || []).map(pt => `• ${pt}`).join('\n');
-      const cardTag = matchedVault.formula
-        ? `\n\n[[FLASHCARD: Key formula / takeaway for ${matchedVault.title} | ${matchedVault.formula}]]`
-        : '';
-      return `**${matchedVault.title}** — ${matchedVault.summary}\n\n${bullets}${cardTag}`;
-    }
-  }
+
 
   // Clean, human offline fallback (when WebGPU isn't loaded & topic isn't in offline cache)
   const isHinglish = /(?:kya|kaise|bhai|yaar|hai|ho|karo|batao)/i.test(lower);
@@ -3760,36 +3769,7 @@ flowchart LR
     : `You're offline right now and "${text}" isn't in your local vault or saved notes yet. Reconnect for live AI + Web Research, or enable the on-device offline brain in **AI Engine Settings**.`;
 }
 
-// ========================================================
-// 11. ANDROID CONNECTION MODAL
-// ========================================================
-async function loadNetworkInfo() {
-  if (!phoneUrlInput) return;
-  try {
-    const res = await fetch('/api/network-info');
-    const d = await res.json();
-    if (phoneUrlInput) phoneUrlInput.value = d.mobileUrl;
-  } catch {
-    if (phoneUrlInput) phoneUrlInput.value = window.location.href;
-  }
-}
-
-openPhoneModalBtn?.addEventListener('click', () => {
-  loadNetworkInfo();
-  phoneModal.classList.remove('hidden');
-});
-closePhoneModal?.addEventListener('click', () => phoneModal.classList.add('hidden'));
-
-copyPhoneUrlBtn?.addEventListener('click', () => {
-  navigator.clipboard.writeText(phoneUrlInput.value).then(() => {
-    copyPhoneUrlBtn.textContent = 'Copied! ✓';
-    setTimeout(() => { copyPhoneUrlBtn.textContent = 'Copy Link'; }, 2000);
-  });
-});
-
-if ('Notification' in window && Notification.permission !== 'granted') {
-  Notification.requestPermission();
-}
+// PWA Mobile ready cleanly without extra QR modal overhead
 
 // Study XP helper (no billing / credits gate)
 function awardStudyReward({ xp = 0 } = {}) {
@@ -3975,260 +3955,7 @@ document.querySelectorAll('.sound-chip').forEach(chip => {
 });
 
 // ========================================================
-// 15. OFFLINE KNOWLEDGE VAULT ENGINE & 16-CARD DATASET
 // ========================================================
-const vaultKnowledgeBase = [
-  {
-    id: 'feynman',
-    category: 'study',
-    categoryLabel: '🧠 Study Science',
-    title: 'The Feynman Technique',
-    subtitle: 'Master any concept by explaining it in plain, simple language',
-    summary: 'The ultimate cognitive learning protocol invented by Nobel physicist Richard Feynman.',
-    keyPoints: [
-      'Step 1: Choose a concept and write its name at the top of a blank page.',
-      'Step 2: Explain it out loud or on paper as if teaching a 10-year-old (no jargon allowed).',
-      'Step 3: Identify knowledge bottlenecks where you struggle to explain simply.',
-      'Step 4: Return to the source material to patch holes, then simplify with analogies.'
-    ],
-    formula: 'Retention = Simple Analogy + Zero Jargon + Self-Correction'
-  },
-  {
-    id: 'spaced-repetition',
-    category: 'study',
-    categoryLabel: '🧠 Study Science',
-    title: 'Spaced Repetition & 1-3-7-30 Rule',
-    subtitle: 'Defeat the Ebbinghaus Forgetting Curve permanently',
-    summary: 'Reviewing information right before the brain forgets it cements neural synapses permanently.',
-    keyPoints: [
-      'Day 1: Learn concept & write summary notes within 24 hours (Retention ~100%).',
-      'Day 3: Quick 10-minute active recall drill (Prevents 50% decay).',
-      'Day 7: Solve 3 unassisted practice problems or flashcards.',
-      'Day 30: Final comprehensive revision (Locks into long-term semantic memory).'
-    ],
-    formula: 'Memory Strength R = e^(-t/S) where S = Synaptic stability'
-  },
-  {
-    id: 'blurting',
-    category: 'study',
-    categoryLabel: '🧠 Study Science',
-    title: 'The Blurting Method',
-    subtitle: 'High-intensity active recall drill for competitive exams',
-    summary: 'Forcing the brain to retrieve information generates 300% higher neural retention than passive re-reading.',
-    keyPoints: [
-      '1. Read a section/chapter with 100% focus for 20 minutes.',
-      '2. Close all books, screens, and notes immediately.',
-      '3. On a blank sheet of paper, "blurt" out everything you remember (mind-map/bullet points).',
-      '4. Open book with a red pen and circle missed details — those are your only study targets.'
-    ],
-    formula: 'Active Retrieval Effort > 5x Passive Reading'
-  },
-  {
-    id: 'cornell-notes',
-    category: 'study',
-    categoryLabel: '🧠 Study Science',
-    title: 'Cornell Note-Taking System',
-    subtitle: '5R Framework: Record, Reduce, Recite, Reflect, Review',
-    summary: 'Structured 3-part layout designed at Cornell University for lecture mastery.',
-    keyPoints: [
-      'Cue Column (Left 2.5 in): High-level questions, keywords, and formula triggers.',
-      'Note-taking Area (Right 6 in): Concise bullet points, diagrams, and lecture outlines.',
-      'Summary Space (Bottom 2 in): 2-to-3 sentence synthesis written at the end of the day.',
-      'Use the cue column as a self-quiz tool by covering the right side with paper.'
-    ],
-    formula: 'Layout = [Cue Column 25%] + [Notes 75%] + [Bottom Summary]'
-  },
-  {
-    id: 'ten-minute-urge',
-    category: 'focus',
-    categoryLabel: '🛡️ Focus & Detox',
-    title: 'The 10-Minute Urge Surfing Rule',
-    subtitle: 'Neurological technique to kill social media cravings',
-    summary: 'Urges to open Instagram, TikTok, or YouTube are dopamine spikes that naturally subside within 10 minutes.',
-    keyPoints: [
-      'When an intense craving hits, do NOT fight it with white-knuckle willpower.',
-      'Acknowledge the impulse: "My brain is seeking cheap stimulation right now."',
-      'Set Synapse Study Timer for 10 minutes. Tell yourself: "If I still want it in 10 mins, I can check."',
-      'In 94% of cases, the dopamine craving crests like a wave and completely dissolves.'
-    ],
-    formula: 'Urge Duration ≈ 8-10 Minutes before neurochemical drop'
-  },
-  {
-    id: 'dopamine-fasting',
-    category: 'focus',
-    categoryLabel: '🛡️ Focus & Detox',
-    title: 'Dopamine Receptor Reset Protocol',
-    subtitle: 'Restore mental sensitivity to make deep study feel rewarding',
-    summary: 'Chronic short-form video consumption downregulates D2 dopamine receptors, making reading feel boring.',
-    keyPoints: [
-      'Rule 1: Zero screens during the first 60 minutes after waking up.',
-      'Rule 2: No phone within arm\'s reach while studying (leave it in another room).',
-      'Rule 3: Replace notification hits with friction-free physical triggers (water, walking).',
-      'Within 72 hours, baseline dopamine re-sensitizes, making hard problems enjoyable again.'
-    ],
-    formula: 'D2 Receptor Density ∝ (1 / High-Frequency Stimulus)'
-  },
-  {
-    id: 'parkinsons-law',
-    category: 'focus',
-    categoryLabel: '🛡️ Focus & Detox',
-    title: 'Parkinson\'s Law in Exam Prep',
-    subtitle: '"Work expands to fill the time available for its completion"',
-    summary: 'Giving yourself all day to study guarantees daydreaming and low-intensity procrastination.',
-    keyPoints: [
-      'If you allocate 4 hours to review 1 chapter, you will take 4 sluggish hours.',
-      'Artificially compress your deadline: Challenge yourself to finish in 90 intense minutes.',
-      'The strict time constraint forces your brain to identify the vital 20% that yields 80% results.',
-      'Always study against a countdown timer with audible session chimes.'
-    ],
-    formula: 'Efficiency = High Constraint / Allocated Time'
-  },
-  {
-    id: 'deep-work',
-    category: 'focus',
-    categoryLabel: '🛡️ Focus & Detox',
-    title: 'Cal Newport\'s Deep Work Protocol',
-    subtitle: 'The Monastic & Bimodal focus strategies of elite performers',
-    summary: 'Professional activities performed in a state of distraction-free concentration push cognitive capability to its limit.',
-    keyPoints: [
-      'Deep Work Equation: High-Quality Work = (Time Spent) x (Intensity of Focus).',
-      'Context Switching Penalty: Checking phone for 10 seconds causes 23 minutes of attention residue.',
-      'Embrace boredom: Never look at a screen while waiting in lines or walking.',
-      'Shutdown Ritual: Formally declare study ended at night to allow complete unconscious processing.'
-    ],
-    formula: 'Output = Focus Intensity x Time² (Attention Residue = 0)'
-  },
-  {
-    id: 'calculus-rules',
-    category: 'stem',
-    categoryLabel: '🔬 STEM & Science',
-    title: 'Calculus Essentials & Power Rules',
-    subtitle: 'Core differentiation and integration formulas at a glance',
-    summary: 'The mathematical backbone for engineering, physics, physics kinematics, and optimization.',
-    keyPoints: [
-      'Power Rule: d/dx [x^n] = n * x^(n-1)',
-      'Product Rule: d/dx [u * v] = u\'v + uv\'',
-      'Quotient Rule: d/dx [u / v] = (u\'v - uv\') / v²',
-      'Chain Rule: d/dx [f(g(x))] = f\'(g(x)) * g\'(x)',
-      'Indefinite Integral: ∫ x^n dx = (x^(n+1)) / (n + 1) + C  (for n ≠ -1)'
-    ],
-    formula: 'd/dx [e^x] = e^x  |  d/dx [ln(x)] = 1/x  |  ∫ 1/x dx = ln|x| + C'
-  },
-  {
-    id: 'physics-kinematics',
-    category: 'stem',
-    categoryLabel: '🔬 STEM & Science',
-    title: 'Classical Physics & Kinematics',
-    subtitle: 'Newton\'s 3 Laws & The Big 3 Uniform Motion Equations',
-    summary: 'Universal mechanics laws governing all macroscopic motion and forces.',
-    keyPoints: [
-      'Newton\'s 1st: Inertia — An object remains at rest unless acted on by net external force.',
-      'Newton\'s 2nd: F_net = m * a (Force equals mass times acceleration).',
-      'Newton\'s 3rd: Every action has an equal and opposite reaction (F_AB = -F_BA).',
-      'Kinematic 1: v = u + a*t',
-      'Kinematic 2: s = u*t + (1/2)*a*t²',
-      'Kinematic 3: v² = u² + 2*a*s'
-    ],
-    formula: 'F_g = (G * m1 * m2) / r²  |  Work W = F * d * cos(θ)'
-  },
-  {
-    id: 'ohms-law',
-    category: 'stem',
-    categoryLabel: '🔬 STEM & Science',
-    title: 'Electrical Circuits & Kirchhoff\'s Laws',
-    subtitle: 'Voltage, Current, Resistance & Power relationships',
-    summary: 'Fundamental electrical principles for circuit analysis and electronics exams.',
-    keyPoints: [
-      'Ohm\'s Law: V = I * R (Voltage = Current x Resistance).',
-      'Electrical Power: P = V * I = I² * R = V² / R (Watts).',
-      'Kirchhoff\'s Current Law (KCL): Sum of currents entering a node equals sum leaving (Σ I_in = Σ I_out).',
-      'Kirchhoff\'s Voltage Law (KVL): Sum of all voltages around any closed loop is zero (Σ V = 0).',
-      'Resistors: Series R_total = R1 + R2; Parallel 1/R_total = 1/R1 + 1/R2.'
-    ],
-    formula: 'V = I * R  |  P = I²R  |  Q = C * V (Capacitance)'
-  },
-  {
-    id: 'chemistry-gas',
-    category: 'stem',
-    categoryLabel: '🔬 STEM & Science',
-    title: 'Periodic Trends & Ideal Gas Law',
-    subtitle: 'Atomic radii, electronegativity, ionization & PV = nRT',
-    summary: 'High-yield chemical properties and thermodynamic state variables.',
-    keyPoints: [
-      'Electronegativity: Increases bottom-to-top, left-to-right (Fluorine is highest ~ 4.0).',
-      'Atomic Radius: Increases top-to-bottom, right-to-left (Francium is largest).',
-      'Ionization Energy: Increases across a period, decreases down a group.',
-      'Ideal Gas Law: P * V = n * R * T (P in atm/Pa, V in L/m³, n in moles, R=0.0821 L·atm/mol·K).',
-      'Boyle\'s Law: P1*V1 = P2*V2  |  Charles\'s Law: V1/T1 = V2/T2'
-    ],
-    formula: 'P*V = n*R*T  |  pH = -log[H+]  |  ΔG = ΔH - T*ΔS'
-  },
-  {
-    id: 'biology-energy',
-    category: 'stem',
-    categoryLabel: '🔬 STEM & Science',
-    title: 'Bioenergetics: Respiration & Photosynthesis',
-    subtitle: 'ATP generation equations and cellular energy cycle',
-    summary: 'The chemical transformations driving all living cells and biological organisms.',
-    keyPoints: [
-      'Cellular Respiration: C6H12O6 + 6O2 ➔ 6CO2 + 6H2O + 36-38 ATP.',
-      'Stages: 1. Glycolysis (Cytoplasm) ➔ 2. Krebs Cycle (Mitochondria) ➔ 3. Electron Transport Chain.',
-      'Photosynthesis: 6CO2 + 6H2O + Sunlight ➔ C6H12O6 + 6O2 (Chloroplasts).',
-      'Light Reactions (Thylakoids) produce ATP & NADPH for Calvin Cycle (Stroma).'
-    ],
-    formula: 'C6H12O6 + 6O2 ⇄ 6CO2 + 6H2O + ATP Energy'
-  },
-  {
-    id: 'big-o',
-    category: 'code',
-    categoryLabel: '💻 Tech & CS',
-    title: 'Big-O Complexity Cheat-Sheet',
-    subtitle: 'Time & Space algorithmic bounds for technical interviews',
-    summary: 'Essential order-of-growth scales for competitive programming and data structures.',
-    keyPoints: [
-      'O(1) Constant: Hash map lookup, array index access, push/pop stack.',
-      'O(log N) Logarithmic: Binary search, balanced BST search/insert.',
-      'O(N) Linear: Iterating an array, linear search, single loop.',
-      'O(N log N) Linearithmic: Merge sort, Quick sort (average), Heap sort.',
-      'O(N²) Quadratic: Nested loops, Bubble/Insertion sort, brute force pairs.',
-      'O(2^N) Exponential: Recursive Fibonacci, generating all subsets.'
-    ],
-    formula: 'O(1) < O(log N) < O(N) < O(N log N) < O(N²) < O(2^N)'
-  },
-  {
-    id: 'python-tricks',
-    category: 'code',
-    categoryLabel: '💻 Tech & CS',
-    title: 'Python High-Performance Quickref',
-    subtitle: 'List comprehensions, slicing, lambdas & built-ins',
-    summary: 'Idiomatic patterns for writing clean, fast, and competitive Python code.',
-    keyPoints: [
-      'List Comprehension: squares = [x**2 for x in nums if x % 2 == 0]',
-      'Dictionary Comprehension: {k: v for k, v in zip(keys, values)}',
-      'Slicing: arr[::-1] (reverses array in O(N) C-speed without extra function calls).',
-      'Unpacking & Merging: merged = {**dict_a, **dict_b} or [*list_a, *list_b]',
-      'Enumerate & Zip: for idx, val in enumerate(items): ...'
-    ],
-    formula: 'min(), max(), sum(), any(), all(), collections.defaultdict, Counter'
-  },
-  {
-    id: 'js-async-methods',
-    category: 'code',
-    categoryLabel: '💻 Tech & CS',
-    title: 'Modern JavaScript: Async & Array Methods',
-    subtitle: 'Promises, Async/Await, Map/Filter/Reduce & Closures',
-    summary: 'The modern ECMAScript toolkit powering high-performance frontend and backend engines.',
-    keyPoints: [
-      'Map/Filter/Reduce: const total = nums.filter(n => n > 0).reduce((acc, n) => acc + n, 0)',
-      'Async / Await: async function load() { const res = await fetch(url); return await res.json(); }',
-      'Promise.all: await Promise.all([task1(), task2()]) runs promises concurrently.',
-      'Destructuring & Rest: const { name, ...rest } = user; const [first, ...others] = items;',
-      'Nullish Coalescing: const port = process.env.PORT ?? 5100'
-    ],
-    formula: 'Event Loop: Call Stack ➔ Microtask Queue (Promises) ➔ Macrotask Queue (Timers)'
-  }
-];
-
 // Live Backend-Powered NCERT Books, Hindi Medium, Real Solutions, CBSE Papers & CS Hub
 function normalizeStudentClassLabel(raw) {
   const m = String(raw || '').match(/\d+/);
@@ -5240,7 +4967,6 @@ fetchDisciplineStats();
 fetchTasks();
 fetchNotes();
 fetchTimeAnalytics();
-loadNetworkInfo();
 
 
 
@@ -7104,7 +6830,114 @@ async function renderMagicSolutionsView() {
        </div>`
     : '';
 
-  body.innerHTML = `<div class="solutions-ex-list">${cardsHtml}${pyqsHtml}${rawHtml}</div>`;
+  const testBannerHtml = `
+    <div class="chapter-test-banner">
+      <div>
+        <strong style="font-size:13.5px;">Practice Chapter Exam Test</strong>
+        <div style="font-size:12px;color:var(--text-muted);">5 exam MCQs from this chapter &amp; PYQs with instant score + Quick Remember save</div>
+      </div>
+      <button type="button" class="btn-magic-finish" id="solStartChapterTestBtn">Take 5-Q Test</button>
+    </div>
+    <div id="chapterTestStage" class="chapter-test-panel hidden"></div>
+  `;
+  body.innerHTML = `${testBannerHtml}<div class="solutions-ex-list">${cardsHtml}${pyqsHtml}${rawHtml}</div>`;
+
+  document.getElementById('solStartChapterTestBtn')?.addEventListener('click', async () => {
+    const stage = document.getElementById('chapterTestStage');
+    const btn = document.getElementById('solStartChapterTestBtn');
+    if (!stage) return;
+    stage.classList.remove('hidden');
+    stage.innerHTML = `<div class="magic-loading-state"><span class="thinking-shimmer-dot"></span><span>Preparing Chapter Exam Test...</span></div>`;
+    if (btn) btn.disabled = true;
+    try {
+      const r = await fetch('/api/ncert/chapter-test', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          classNum: activeMagicBookState.options?.classNum || getActiveClassNum(),
+          bookTitle: activeMagicBookState.bookTitle || '',
+          chapterTitle: chTitle,
+          pyqs: pyqList
+        })
+      });
+      const testData = await r.json();
+      const qs = Array.isArray(testData.questions) ? testData.questions : [];
+      if (!qs.length) throw new Error('No questions returned');
+      let score = 0;
+      let answered = 0;
+      const keyNotes = [];
+
+      stage.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <strong>${escapeHtml(testData.title || chTitle)}</strong>
+          <span class="vault-cat-badge" id="ctScoreBadge">0 / ${qs.length}</span>
+        </div>
+        ${qs.map((qObj, qi) => `
+          <div class="ct-q-card" data-qi="${qi}">
+            <div style="font-size:13.2px;font-weight:700;">Q${qi + 1}. ${escapeHtml(cleanNotebookMath(qObj.q))}</div>
+            <div style="display:flex;flex-direction:column;gap:6px;">
+              ${(qObj.options || []).map((opt, oi) => `<button type="button" class="ct-opt-btn" data-qi="${qi}" data-oi="${oi}">${String.fromCharCode(65 + oi)}. ${escapeHtml(cleanNotebookMath(opt))}</button>`).join('')}
+            </div>
+            <div class="ct-exp hidden" style="font-size:12px;color:var(--text-secondary);padding-top:4px;"></div>
+          </div>
+        `).join('')}
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="btn-subtle btn-sm hidden" id="ctSaveNotesBtn">Save Test Key Points to Notes</button>
+          <button type="button" class="btn-subtle btn-sm" id="ctCloseBtn">Close Test</button>
+        </div>
+      `;
+
+      stage.querySelectorAll('.ct-opt-btn').forEach(optBtn => {
+        optBtn.addEventListener('click', () => {
+          const qi = parseInt(optBtn.dataset.qi, 10);
+          const oi = parseInt(optBtn.dataset.oi, 10);
+          const qCard = stage.querySelector(`.ct-q-card[data-qi="${qi}"]`);
+          if (!qCard || qCard.dataset.done) return;
+          qCard.dataset.done = '1';
+          const qObj = qs[qi];
+          const isOk = oi === qObj.answerIdx;
+          if (isOk) score++;
+          answered++;
+          qCard.querySelectorAll('.ct-opt-btn').forEach((b, bIdx) => {
+            b.disabled = true;
+            if (bIdx === qObj.answerIdx) b.classList.add('correct');
+            else if (bIdx === oi) b.classList.add('wrong');
+          });
+          const exp = qCard.querySelector('.ct-exp');
+          if (exp) {
+            exp.classList.remove('hidden');
+            exp.innerHTML = `<strong>${isOk ? 'Correct ✓' : 'Check Answer:'}</strong> ${escapeHtml(cleanNotebookMath(qObj.explanation || qObj.options[qObj.answerIdx]))}`;
+          }
+          keyNotes.push(`• **Q:** ${qObj.q}\n  **Ans:** ${qObj.options[qObj.answerIdx]} (${qObj.explanation || ''})`);
+          const badge = document.getElementById('ctScoreBadge');
+          if (badge) badge.textContent = `${score} / ${qs.length} (${answered} done)`;
+          if (answered === qs.length) {
+            document.getElementById('ctSaveNotesBtn')?.classList.remove('hidden');
+            showToast(`Chapter Test Done: ${score}/${qs.length}`, 'success', '🎯');
+          }
+        });
+      });
+
+      document.getElementById('ctSaveNotesBtn')?.addEventListener('click', async () => {
+        await saveStructuredNote({
+          title: `${chTitle.replace(/^\d+:\s*/, '').slice(0, 32)} · Test Review (${score}/${qs.length})`,
+          content: keyNotes.join('\n\n'),
+          tag: detectSubjectFromText(`${activeMagicBookState.bookTitle} ${chTitle}`),
+          noteType: 'Solved Q&A',
+          book: activeMagicBookState.bookTitle || '',
+          chapter: chTitle || '',
+          className: activeMagicBookState.options?.className || activeVaultClass
+        });
+        showToast('Test review saved to Notes!', 'success', '📝');
+      });
+
+      document.getElementById('ctCloseBtn')?.addEventListener('click', () => stage.classList.add('hidden'));
+    } catch (err) {
+      stage.innerHTML = `<p style="font-size:12.5px;color:var(--danger);">Could not load chapter test: ${escapeHtml(err.message)}</p>`;
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  });
 
   body.querySelectorAll('.sol-copy-btn').forEach(btn => {
     btn.addEventListener('click', () => {

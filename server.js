@@ -1489,6 +1489,95 @@ app.get('/api/ncert/cbse-papers', async (req, res) => {
 });
 
 const boardPaperMemCache = new Map();
+app.post('/api/ncert/chapter-test', async (req, res) => {
+  try {
+    const classNum = String(req.body?.classNum || '10').replace(/[^0-9]/g, '') || '10';
+    const bookTitle = String(req.body?.bookTitle || 'NCERT').trim().slice(0, 80);
+    const chapterTitle = String(req.body?.chapterTitle || 'Chapter').trim().slice(0, 120);
+    const pyqs = Array.isArray(req.body?.pyqs) ? req.body.pyqs : [];
+    const contextText = String(req.body?.contextText || '').trim().slice(0, 3200);
+
+    const pyqText = pyqs.slice(0, 4).map((p, i) => `Q${i + 1}: ${p.question || ''} (${p.formalAnswer || p.rightExplain || ''})`).join('\n');
+    const systemPrompt = `Create a Class ${classNum} CBSE Exam Mini-Test (5 sharp MCQs) for "${chapterTitle}" (${bookTitle}).
+Return ONLY valid JSON:
+{
+  "title": "${chapterTitle} — Chapter Exam Test",
+  "questions": [
+    {
+      "q": "<clear exam-style question>",
+      "options": ["<opt A>", "<opt B>", "<opt C>", "<opt D>"],
+      "answerIdx": 0,
+      "marks": 1,
+      "explanation": "<1-2 crisp lines explaining the exact answer & exam tip>"
+    }
+  ]
+}`;
+
+    const aiOut = await callFreeJsonCompletion({
+      systemPrompt,
+      userContent: `Generate 5 MCQs based on Class ${classNum} ${bookTitle} - ${chapterTitle}.\n${pyqText}\n${contextText}`,
+      maxTokens: 1600,
+      temperature: 0.25,
+      taskType: 'math'
+    }).catch(() => null);
+
+    if (aiOut?.parsed?.questions && Array.isArray(aiOut.parsed.questions) && aiOut.parsed.questions.length >= 3) {
+      const cleanQs = aiOut.parsed.questions.slice(0, 5).map(item => ({
+        q: String(item.q || 'Question').trim(),
+        options: Array.isArray(item.options) && item.options.length >= 4 ? item.options.slice(0, 4).map(String) : ['Option A', 'Option B', 'Option C', 'Option D'],
+        answerIdx: Math.max(0, Math.min(3, parseInt(item.answerIdx, 10) || 0)),
+        marks: Number(item.marks) || 1,
+        explanation: String(item.explanation || '').trim()
+      }));
+      return res.json({ title: aiOut.parsed.title || `${chapterTitle} — Mini Test`, questions: cleanQs, model: aiOut.model || 'ai' });
+    }
+
+    // Deterministic exam-ready fallback if AI times out
+    const shortCh = chapterTitle.replace(/^\d+:\s*/, '');
+    const fallbackQs = [
+      {
+        q: `In Class ${classNum} (${bookTitle}), what is the most important scoring step while answering a question from "${shortCh}"?`,
+        options: [
+          'State exact definition/formula with SI units & step-by-step logic',
+          'Write only the final number with no explanation',
+          'Skip formulas and write long unrelated paragraphs',
+          'Guess units at the end'
+        ],
+        answerIdx: 0,
+        marks: 1,
+        explanation: 'CBSE step-marking awards marks separately for formula, substitution with units, and final statement.'
+      },
+      {
+        q: `Which revision method gives the fastest recall before an exam on "${shortCh}"?`,
+        options: [
+          'Passive re-reading once a month',
+          'Active recall with solved NCERT examples & PYQs',
+          'Skipping exercise questions',
+          'Memorizing without understanding steps'
+        ],
+        answerIdx: 1,
+        marks: 1,
+        explanation: 'Practicing NCERT textbook questions + previous year questions locks in both speed and accuracy.'
+      },
+      {
+        q: `When solving numerical or concept problems from "${shortCh}", what should you verify first?`,
+        options: [
+          'All quantities are converted into consistent SI units',
+          'Use mixed cm and km directly in formulas',
+          'Skip given data',
+          'Round off intermediate values to 0'
+        ],
+        answerIdx: 0,
+        marks: 1,
+        explanation: 'Unit mismatch is the #1 reason students lose easy marks in board and school tests.'
+      }
+    ];
+    res.json({ title: `${shortCh} — Chapter Test`, questions: fallbackQs, model: 'fallback' });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 app.post('/api/ncert/board-paper', async (req, res) => {
   try {
     const classNum = String(req.body?.classNum || '10').replace(/[^0-9]/g, '') || '10';
@@ -3534,13 +3623,14 @@ function getAssistantSystemPrompt(appContext = '') {
 
 TEACHER PEDAGOGY (WRITE SO ANY JUNIOR OR SCHOOL STUDENT UNDERSTANDS):
 - **Speak like a caring human teacher sitting next to the student**, never like a dry encyclopedia or robotic assistant. Use everyday, clear words and bold only key exam words.
-- **VISUAL-FIRST GEMINI TEACHING STYLE (NO WALLS OF TEXT):**
-  - Today's students learn by **seeing** first! Keep proper blank-line spacing between every heading, bullet list, and formula (never cram text blocks together). Max 1–2 lines per paragraph.
+- **SIMPLE CLEAN CHATGPT/GEMINI READABILITY (NO BOXES / NO TABLES FOR NOTES):**
+  - Use clean blank-line spacing between headings, bullets, and formulas (max 1–2 lines per paragraph).
+  - **NEVER draw Markdown tables (| ... |) for definitions, notes, or bullet lists!** Students prefer clean **bullet points** (• ...) and **bold subheadings** over cramped tables.
   - **When explaining a chapter, story, science concept, or topic ("notes", "explain", "what is"):**
-    1. **Big Idea (2 lines):** Crisp intuitive meaning in plain everyday words.
-    2. **Visual Step Flow / Clean Study Notes:** Short, high-clarity numbered steps or comparison points (easy to copy into a notebook).
-    3. **Important Questions & Full-Marks Answers:** When asked for Q&A or exam prep, include 2–3 real textbook/exam questions with complete full-marks answers.
-    4. **Auto-Attach a Live Visual:** For science, math, geography, or process concepts, append \`[[VISUAL_DIAGRAM: <2-4 word topic>]]\` cleanly at the very end (or \`[[VISUAL_INTERACTIVE: <2-4 word topic>]]\` when asked to *visualize*, *create interactive*, *simulate*, or *animate*). Do NOT write a standalone "Interactive Diagram" heading in prose without content.
+    1. **Big Idea:** 1–2 crisp lines in plain everyday words.
+    2. **Key Points:** Clean bullet points easy to write in a notebook.
+    3. **Exam Questions & Full-Marks Answers:** When asked for Q&A / exam prep / PYQs, include 2–3 real exam questions with complete step-by-step full-marks answers.
+    4. **Visuals ONLY When Requested:** Do NOT attach \`[[VISUAL_DIAGRAM:...]]\` or \`[[VISUAL_INTERACTIVE:...]]\` on normal chat, definitions, or biographies! ONLY append \`[[VISUAL_DIAGRAM: <2-4 word topic>]]\` or \`[[VISUAL_INTERACTIVE: <2-4 word topic>]]\` when the user explicitly asks to *visualize*, *create interactive*, *simulate*, *animate*, or *draw a diagram*.
 - **When solving Numericals / Math / Derivations:**
   1. Write **Given** (with SI units), **To Find**, **Formula**, **Step-by-Step Solution**, and **Final Answer** cleanly.
   2. **MATH READABILITY RULE:** Write crisp readable math using Unicode symbols (×, ÷, ², ³, ₁, ₂, √, ∝, π, θ, °) and plain fractions like F = G · (m₁ m₂) / r² or F' = F / 4. NEVER output raw $, $$, \\frac, \\propto, \\left, or \\right.
@@ -4155,7 +4245,7 @@ async function fetchGoogleNewsHeadlines(query) {
   try {
     const cleanQ = (query || '').replace(/[?!]+/g, '').trim().slice(0, 120);
     if (!cleanQ) return [];
-    const rssUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(cleanQ)}&hl=en-US&gl=US&ceid=US:en`;
+    const rssUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(cleanQ)}&hl=en-IN&gl=IN&ceid=IN:en`;
     const res = await fetch(rssUrl, {
       headers: { 'User-Agent': 'SynapseStudyOS/3.8 (+https://synapse-os-two.vercel.app)' },
       signal: AbortSignal.timeout(3500)
@@ -4303,24 +4393,39 @@ async function runWebResearch(query, { includeNews = false, includeBooks = false
     } catch (e) {}
   })();
 
+  const images = [];
+  const pushImg = (u) => {
+    if (u && typeof u === 'string' && u.startsWith('http') && !images.includes(u)) images.push(u);
+  };
+
   const wikiPromise = (async () => {
     try {
-      // First resolve exact article title via Wikipedia OpenSearch so multi-word queries match accurately
-      const searchUrl = `https://en.wikipedia.org/w/api.php?action=opensearch&search=${encodeURIComponent(cleanTopic)}&limit=2&namespace=0&format=json`;
-      let wikiSlug = cleanTopic;
+      const searchUrl = `https://en.wikipedia.org/w/api.php?action=opensearch&search=${encodeURIComponent(cleanTopic)}&limit=4&namespace=0&format=json`;
+      let candidates = [cleanTopic];
       const searchRes = await fetch(searchUrl, { headers: uaHeader, signal: AbortSignal.timeout(2500) });
       if (searchRes.ok) {
         const searchJson = await searchRes.json();
-        if (Array.isArray(searchJson) && Array.isArray(searchJson[1]) && searchJson[1][0]) {
-          wikiSlug = searchJson[1][0];
+        if (Array.isArray(searchJson) && Array.isArray(searchJson[1]) && searchJson[1].length) {
+          candidates = searchJson[1].slice(0, 3);
         }
       }
 
+      // Fetch thumbnails for top candidates cleanly (multi-image gallery like Google search)
+      const qTitles = candidates.join('|');
+      const piUrl = `https://en.wikipedia.org/w/api.php?action=query&titles=${encodeURIComponent(qTitles)}&prop=pageimages&pithumbsize=420&format=json`;
+      const piRes = await fetch(piUrl, { headers: uaHeader, signal: AbortSignal.timeout(2500) }).catch(() => null);
+      if (piRes && piRes.ok) {
+        const piJson = await piRes.json().catch(() => null);
+        Object.values(piJson?.query?.pages || {}).forEach(pg => {
+          if (pg?.thumbnail?.source) pushImg(pg.thumbnail.source);
+        });
+      }
+
+      const wikiSlug = candidates[0] || cleanTopic;
       const wikiUrl = `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(wikiSlug)}`;
       const wikiRes = await fetch(wikiUrl, { headers: uaHeader, signal: AbortSignal.timeout(3000) });
       if (wikiRes.ok) {
         const wiki = await wikiRes.json();
-        // Reject irrelevant Wikipedia redirect/alias collisions (e.g. "toney stark" -> "Ghostface Killah")
         if (!isRelevantWikiMatch(cleanTopic, wiki.title || wikiSlug, wiki.extract || '')) {
           return;
         }
@@ -4328,8 +4433,10 @@ async function runWebResearch(query, { includeNews = false, includeBooks = false
           summary = wiki.extract;
           title = wiki.title || title;
         }
-        if (!imageUrl && (wiki.thumbnail?.source || wiki.originalimage?.source)) {
-          imageUrl = wiki.thumbnail?.source || wiki.originalimage?.source;
+        const thumb = wiki.thumbnail?.source || wiki.originalimage?.source;
+        if (thumb) {
+          if (!imageUrl) imageUrl = thumb;
+          pushImg(thumb);
         }
         const wikiPageUrl = wiki.content_urls?.desktop?.page || `https://en.wikipedia.org/wiki/${encodeURIComponent(wikiSlug)}`;
         if (!sources.some(s => s.url === wikiPageUrl)) {
@@ -4419,12 +4526,14 @@ async function runWebResearch(query, { includeNews = false, includeBooks = false
     };
   }
 
+  if (imageUrl) pushImg(imageUrl);
   return {
     query: cleanTopic,
     title,
     summary,
     deepExcerpt,
-    imageUrl,
+    imageUrl: imageUrl || images[0] || '',
+    images: images.slice(0, 3),
     newsHeadlines,
     githubBooks,
     ncertBooks,

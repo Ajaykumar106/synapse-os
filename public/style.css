@@ -7013,12 +7013,10 @@ button {
 }
 
 @media (max-width: 440px) {
-  .btn-research-toggle .research-toggle-lbl {
-    display: none;
-  }
   .btn-research-toggle {
-    width: 32px;
-    padding: 0;
+    width: auto;
+    padding: 0 12px;
+    gap: 5px;
     justify-content: center;
   }
 }
@@ -7046,9 +7044,17 @@ button {
 
 .research-media-row {
   display: flex;
-  gap: 12px;
-  align-items: flex-start;
-  flex-wrap: wrap;
+  flex-direction: column;
+  gap: 10px;
+  align-items: stretch;
+}
+
+.research-imgs-row {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  -webkit-overflow-scrolling: touch;
 }
 
 .research-ref-thumb-link {
@@ -7057,14 +7063,13 @@ button {
   border-radius: 10px;
   overflow: hidden;
   border: 1px solid var(--glass-border);
-  max-width: 140px;
   background: var(--glass-panel);
 }
 
 .research-ref-thumb {
   display: block;
-  width: 140px;
-  max-height: 110px;
+  width: 136px;
+  height: 94px;
   object-fit: cover;
 }
 
@@ -7072,7 +7077,7 @@ button {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  flex: 1;
+  width: 100%;
   min-width: 0;
 }
 
@@ -7088,6 +7093,10 @@ button {
   font-size: 11.5px;
   font-weight: 600;
   text-decoration: none;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   transition: border-color 0.15s ease, color 0.15s ease;
 }
 
@@ -10745,4 +10754,128 @@ select {
     flex: 0 0 auto;
     min-height: 32px;
   }
+
+  /* Full-width readable assistant chat answers on Android */
+  .message-row {
+    max-width: 100% !important;
+  }
+  .message-row.assistant .msg-bubble-wrap {
+    max-width: 100% !important;
+    width: 100% !important;
+  }
+  .message-row.assistant .message-bubble {
+    width: 100% !important;
+    max-width: 100% !important;
+    padding: 14px 15px !important;
+  }
+
+  /* Fix Books Library left/right overflow & show clean 2-col mobile Book Grid */
+  .view-panel.active {
+    align-items: stretch !important;
+  }
+  .work-section-card,
+  .vault-hero-card,
+  .books-topbar,
+  .books-filter-strip,
+  .vault-cat-pills {
+    min-width: 0 !important;
+    max-width: 100% !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+  }
+  .work-section-card {
+    padding: 14px !important;
+    border-radius: 16px !important;
+  }
+  .books-topbar {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 10px !important;
+  }
+  .books-seg-bar {
+    width: 100% !important;
+    display: flex !important;
+    overflow-x: auto !important;
+  }
+  .vault-search-box.compact-search {
+    min-width: 0 !important;
+    max-width: 100% !important;
+    width: 100% !important;
+  }
+  #vaultCardsGrid .shelf-slider-track {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 12px !important;
+    overflow: visible !important;
+    padding: 4px 0 8px !important;
+  }
+  .shelf-nav-arrows {
+    display: none !important;
+  }
+  .shelf-book-card {
+    width: 100% !important;
+    flex: none !important;
+  }
+  .shelf-book-cover {
+    width: 100% !important;
+    height: auto !important;
+    aspect-ratio: 3 / 4 !important;
+  }
+}
+
+/* Chapter Test Runner inside Book Studio Solutions */
+.chapter-test-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(15, 118, 110, 0.25);
+  background: var(--primary-light);
+  margin-bottom: 12px;
+}
+
+.chapter-test-panel {
+  border-radius: 14px;
+  border: 1px solid var(--glass-border);
+  background: var(--glass-card-bg);
+  padding: 14px;
+  margin-bottom: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ct-q-card {
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--glass-border);
+  background: var(--glass-inset);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ct-opt-btn {
+  text-align: left;
+  padding: 8px 11px;
+  border-radius: 9px;
+  border: 1px solid var(--glass-border);
+  background: var(--glass-card-bg);
+  color: var(--text-main);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.ct-opt-btn.correct {
+  border-color: #10b981;
+  background: rgba(16, 185, 129, 0.14);
+  font-weight: 700;
+}
+
+.ct-opt-btn.wrong {
+  border-color: #ef4444;
+  background: rgba(239, 68, 68, 0.12);
 }

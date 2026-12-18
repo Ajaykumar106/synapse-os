@@ -1,4 +1,4 @@
-// Synapse OS — Auto-Updating Service Worker v4.5.0
+// Synapse OS — Auto-Updating Service Worker v4.6.0
 // Ensures PWA auto-updates seamlessly when online & works 100% offline in Airplane Mode
 
 const CACHE_NAME = 'synapse-os-v4.6.0';
