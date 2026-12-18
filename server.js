@@ -503,9 +503,9 @@ app.delete('/api/time-analytics/:id', (req, res) => {
 
 function isCleanWebSourceUrl(url = '') {
   if (!url || typeof url !== 'string' || !url.startsWith('https://')) return false;
-  // Block non-content Google utility shells & social/login noise that break or give zero-value pages
+  // Block non-content Google utility shells & social/login/video spam that break or give zero-value pages
   if (/^https?:\/\/(?:www\.|images\.|translate\.|maps\.|accounts\.|support\.|classroom\.)?google\.[a-z.]+\/?(?:\?.*|details.*)?$/i.test(url)) return false;
-  if (/\b(?:google\.[a-z.]+\/search\?tbm=isch|translate\.google\.|images\.google\.|facebook\.com|instagram\.com|pinterest\.|tiktok\.com|twitter\.com|x\.com\/i\/|classroom\.google\.com|accounts\.google\.com|dictionary\.cambridge\.org|merriam-webster\.com|vocabulary\.com|dictionary\.com|urbandictionary\.com|operating\.app|login|signin)\b/i.test(url)) {
+  if (/\b(?:google\.[a-z.]+\/search\?tbm=isch|translate\.google\.|images\.google\.|facebook\.com|instagram\.com|pinterest\.|tiktok\.com|twitter\.com|x\.com\/i\/|youtube\.com|youtu\.be|classroom\.google\.com|accounts\.google\.com|dictionary\.cambridge\.org|merriam-webster\.com|vocabulary\.com|dictionary\.com|urbandictionary\.com|operating\.app|login|signin)\b/i.test(url)) {
     return false;
   }
   return true;
@@ -513,9 +513,9 @@ function isCleanWebSourceUrl(url = '') {
 
 async function mcpSearchBingWeb(query) {
   try {
-    const rssUrl = `https://www.bing.com/search?q=${encodeURIComponent(query)}&format=rss`;
+    const rssUrl = `https://www.bing.com/search?q=${encodeURIComponent(query)}&mkt=en-IN&cc=IN&setlang=en&format=rss`;
     const res = await fetch(rssUrl, {
-      headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' },
+      headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', 'Accept-Language': 'en-IN,en;q=0.9' },
       signal: AbortSignal.timeout(3500)
     });
     if (!res.ok) return [];
@@ -523,14 +523,27 @@ async function mcpSearchBingWeb(query) {
     const items = [];
     const rx = /<item>[\s\S]*?<title>([\s\S]*?)<\/title>[\s\S]*?<link>([\s\S]*?)<\/link>[\s\S]*?<description>([\s\S]*?)<\/description>/gi;
     let m;
-    const noisyHosts = /(?:askubuntu\.com|answers\.com|quora\.com|pinterest\.|brainly\.|toppr\.com\/ask|chegg\.com)/i;
-    const qStop = new Set(['ncert', 'notes', 'pyqs', 'pyq', 'what', 'when', 'where', 'which', 'about', 'with', 'from', 'between', 'objects', 'two', 'happens', 'give', 'formal', 'cbse', 'exam', 'answer', 'marks', 'explain', 'simple']);
+    const noisyHosts = /(?:askubuntu\.com|answers\.com|quora\.com|pinterest\.|brainly\.|toppr\.com\/ask|chegg\.com|youtube\.com|youtu\.be|imdb\.com\/video|nameberry\.com|parenting\.firstcry\.com|babynames|amiri\.com|starsunfolded\.com)/i;
+    const noisyTitles = /\b(?:official\s+(?:movie\s+)?teaser|official\s+trailer|full\s+movie|given\s+name|\(name\)|surname|baby\s+name|name\s+meaning|lyrics\s+video|tiktok|girlfriend,\s*wife|discover\s+the\s+new\s+collection)\b/i;
+    const decodeHtml = (str = '') => String(str)
+      .replace(/<!\[CDATA\[(.*?)\]\]>/g, '$1')
+      .replace(/&amp;/g, '&')
+      .replace(/&quot;/g, '"')
+      .replace(/&#39;|&apos;/g, "'")
+      .replace(/&lt;/g, '<')
+      .replace(/&gt;/g, '>')
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    const wantsNameMeaning = /\b(?:baby\s+name|name\s+meaning|meaning\s+of\s+name)\b/i.test(query || '');
+    const qStop = new Set(['ncert', 'notes', 'pyqs', 'pyq', 'what', 'when', 'where', 'which', 'about', 'with', 'from', 'between', 'objects', 'two', 'happens', 'give', 'formal', 'cbse', 'exam', 'answer', 'marks', 'explain', 'simple', 'who', 'define']);
     const qTokens = (query || '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(w => w.length >= 4 && !qStop.has(w));
     while ((m = rx.exec(xml)) !== null && items.length < 6) {
-      const title = m[1].replace(/<!\[CDATA\[(.*?)\]\]>/g, '$1').trim();
+      const title = decodeHtml(m[1]);
       const url = m[2].trim();
-      const desc = m[3].replace(/<!\[CDATA\[(.*?)\]\]>/g, '$1').replace(/<[^>]+>/g, ' ').trim();
-      if (!isCleanWebSourceUrl(url) || noisyHosts.test(url)) continue;
+      const desc = decodeHtml(m[3]);
+      if (!isCleanWebSourceUrl(url) || (!wantsNameMeaning && noisyHosts.test(url)) || (!wantsNameMeaning && noisyTitles.test(title))) continue;
+      if (!wantsNameMeaning && /\(name\)|given name|disambiguation/i.test(title)) continue;
       if (qTokens.length > 0) {
         const hay = `${title} ${desc}`.toLowerCase();
         if (!qTokens.some(t => hay.includes(t))) continue;
@@ -3621,7 +3634,9 @@ function executeActionTags(fullText, sendEvent, userMessage = '', history = []) 
 function getAssistantSystemPrompt(appContext = '') {
   return `You are Synapse — a warm, patient favorite school teacher AND complete **Exam Preparation + Concept Mastery OS** (Class 1–12 NCERT Textbooks, Quick Remember Notes, Board PYQs, Full-Marks Model Answers, Answer Checking, and Interactive Visual Explorers). You don't just answer doubts — you actively prepare students to score full marks in school & board exams.
 
-TEACHER PEDAGOGY (WRITE SO ANY JUNIOR OR SCHOOL STUDENT UNDERSTANDS):
+TEACHER PEDAGOGY (WRITE SO ANY CLASS 1–12 STUDENT UNDERSTANDS):
+- **Student Audience = Class 1 to 12 India (CBSE / NCERT):** Always assume Indian school students (Class 1–12) as your learner. Prioritize accurate NCERT/CBSE & Indian context cleanly.
+- **STRICT FACTUAL ACCURACY & NO FAKE TEXTBOOKS:** Never invent non-existent Indian cricketers/people or fake textbook sections! Only state biographical/GK facts grounded in verified research context (VERIFIED WEB REFERENCE / DEEP READ SOURCE CONTENT) or well-established NCERT/board facts. Only suggest NCERT chapters when the topic is genuinely in the Class 1–12 syllabus. If a name/term has two common meanings (e.g. Aamir Khan Indian actor vs Amir Khan boxer), clarify cleanly in 1 line.
 - **Speak like a caring human teacher sitting next to the student**, never like a dry encyclopedia or robotic assistant. Use everyday, clear words and bold only key exam words.
 - **SIMPLE CLEAN CHATGPT/GEMINI READABILITY (NO BOXES / NO TABLES FOR NOTES):**
   - Use clean blank-line spacing between headings, bullets, and formulas (max 1–2 lines per paragraph).
@@ -4394,41 +4409,61 @@ async function runWebResearch(query, { includeNews = false, includeBooks = false
   })();
 
   const images = [];
+  const imageKeys = new Set();
   const pushImg = (u) => {
-    if (u && typeof u === 'string' && u.startsWith('http') && !images.includes(u)) images.push(u);
+    if (!u || typeof u !== 'string' || !u.startsWith('http')) return;
+    const baseKey = u.split('?')[0].split('/').pop() || u.split('?')[0];
+    if (!imageKeys.has(baseKey)) {
+      imageKeys.add(baseKey);
+      images.push(u);
+    }
   };
 
   const wikiPromise = (async () => {
     try {
-      const searchUrl = `https://en.wikipedia.org/w/api.php?action=opensearch&search=${encodeURIComponent(cleanTopic)}&limit=4&namespace=0&format=json`;
-      let candidates = [cleanTopic];
+      // Relevance-ranked MediaWiki search (better than prefix-only opensearch for Indian/NCERT terms)
+      const searchUrl = `https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(cleanTopic)}&srlimit=6&format=json`;
+      let candidates = [];
       const searchRes = await fetch(searchUrl, { headers: uaHeader, signal: AbortSignal.timeout(2500) });
       if (searchRes.ok) {
         const searchJson = await searchRes.json();
-        if (Array.isArray(searchJson) && Array.isArray(searchJson[1]) && searchJson[1].length) {
-          candidates = searchJson[1].slice(0, 3);
-        }
-      }
-
-      // Fetch thumbnails for top candidates cleanly (multi-image gallery like Google search)
-      const qTitles = candidates.join('|');
-      const piUrl = `https://en.wikipedia.org/w/api.php?action=query&titles=${encodeURIComponent(qTitles)}&prop=pageimages&pithumbsize=420&format=json`;
-      const piRes = await fetch(piUrl, { headers: uaHeader, signal: AbortSignal.timeout(2500) }).catch(() => null);
-      if (piRes && piRes.ok) {
-        const piJson = await piRes.json().catch(() => null);
-        Object.values(piJson?.query?.pages || {}).forEach(pg => {
-          if (pg?.thumbnail?.source) pushImg(pg.thumbnail.source);
+        const hits = Array.isArray(searchJson?.query?.search) ? searchJson.query.search : [];
+        const rawLower = cleanTopic.toLowerCase();
+        const scored = hits.map((h, idx) => {
+          const t = String(h.title || '');
+          const s = String(h.snippet || '').replace(/<[^>]+>/g, ' ');
+          let pts = 10 - idx * 1.5;
+          if (/disambiguation|\(name\)|\(given name\)|\(surname\)/i.test(t) && !/name|meaning/i.test(rawLower)) pts -= 40;
+          if (/may refer to/i.test(s)) pts -= 40;
+          if (/\((?:film|song|album|video game|comics|band)\)/i.test(t) && !/film|movie|song|album|game/i.test(rawLower)) pts -= 8;
+          if (/muttaqi/i.test(t) && !/muttaqi|afghan|taliban/i.test(rawLower)) pts -= 25;
+          if (/\((?:biology|physics|chemistry|mathematics|geometry|anatomy|botany|optics)\)|\b(?:india|indian|cbse|ncert|science|physics|chemistry|biology|mathematics)\b/i.test(`${t} ${s}`)) pts += 7;
+          if (t.toLowerCase() === rawLower && !/may refer to/i.test(s)) pts += 4;
+          return { title: t, pts };
         });
+        scored.sort((a, b) => b.pts - a.pts);
+        candidates = scored.map(x => x.title).filter(Boolean);
       }
 
-      const wikiSlug = candidates[0] || cleanTopic;
-      const wikiUrl = `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(wikiSlug)}`;
-      const wikiRes = await fetch(wikiUrl, { headers: uaHeader, signal: AbortSignal.timeout(3000) });
-      if (wikiRes.ok) {
-        const wiki = await wikiRes.json();
-        if (!isRelevantWikiMatch(cleanTopic, wiki.title || wikiSlug, wiki.extract || '')) {
-          return;
-        }
+      // Skip disambiguation pages & pick the best verified non-disambiguation article
+      let chosenWiki = null;
+      let chosenSlug = '';
+      for (const cand of [...candidates.slice(0, 4), cleanTopic]) {
+        if (!cand) continue;
+        const wikiUrl = `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(cand)}`;
+        const wikiRes = await fetch(wikiUrl, { headers: uaHeader, signal: AbortSignal.timeout(2800) }).catch(() => null);
+        if (!wikiRes || !wikiRes.ok) continue;
+        const w = await wikiRes.json().catch(() => null);
+        if (!w || w.type === 'disambiguation' || /may refer to:/i.test(w.extract || '')) continue;
+        if (!isRelevantWikiMatch(cleanTopic, w.title || cand, w.extract || '')) continue;
+        chosenWiki = w;
+        chosenSlug = cand;
+        break;
+      }
+
+      if (chosenWiki) {
+        const wiki = chosenWiki;
+        const wikiSlug = chosenSlug;
         if (wiki.extract && wiki.extract.length > 20 && !summary) {
           summary = wiki.extract;
           title = wiki.title || title;
@@ -4442,6 +4477,25 @@ async function runWebResearch(query, { includeNews = false, includeBooks = false
         if (!sources.some(s => s.url === wikiPageUrl)) {
           sources.push({ title: `Wikipedia · ${wiki.title || wikiSlug}`, url: wikiPageUrl });
         }
+
+        // Pull up to 2 more genuine images ONLY from THIS matched Wikipedia article (never unrelated disambiguations)
+        try {
+          const pageImgsUrl = `https://en.wikipedia.org/w/api.php?action=query&generator=images&titles=${encodeURIComponent(wiki.title || wikiSlug)}&gimlimit=10&prop=imageinfo&iiprop=url|mime|dimensions&iiurlwidth=480&format=json`;
+          const piRes = await fetch(pageImgsUrl, { headers: uaHeader, signal: AbortSignal.timeout(2500) });
+          if (piRes.ok) {
+            const piJson = await piRes.json().catch(() => null);
+            const pgs = Object.values(piJson?.query?.pages || {});
+            for (const pg of pgs) {
+              const info = pg?.imageinfo?.[0];
+              const imgSrc = info?.thumburl || info?.url;
+              if (!imgSrc || !/image\/(?:jpeg|png|webp)/i.test(info.mime || '')) continue;
+              if ((info.width || 0) < 260 || (info.height || 0) < 180) continue;
+              if (/(?:icon|logo|flag|commons|ambox|padlock|question_book|symbol|signature)/i.test(imgSrc)) continue;
+              pushImg(imgSrc);
+              if (images.length >= 3) break;
+            }
+          }
+        } catch (e) {}
       }
     } catch (e) {}
   })();
