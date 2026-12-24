@@ -7,6 +7,7 @@ import crypto from 'crypto';
 import { createRequire } from 'module';
 import { fileURLToPath } from 'url';
 import { spawn } from 'child_process';
+import { neon } from '@neondatabase/serverless';
 
 const require = createRequire(import.meta.url);
 
@@ -169,6 +170,119 @@ function saveJsonFile(fileName, data) {
     fs.writeFileSync(filePath, JSON.stringify(data, null, 2));
   } catch (e) {
     console.warn('Storage write warning:', e.message);
+  }
+}
+
+// ========================================================
+// NEON POSTGRES LAYER (Shared NCERT Cache + Multi-Device Sync)
+// ========================================================
+const dbSql = process.env.DATABASE_URL ? neon(process.env.DATABASE_URL) : null;
+
+function getSyncKey(req) {
+  const raw = String(req?.headers?.['x-sync-key'] || req?.query?.syncKey || req?.body?.syncKey || 'default').trim().toLowerCase();
+  const safe = raw.replace(/[^a-z0-9_@.:-]/g, '').slice(0, 96);
+  return safe || 'default';
+}
+
+async function dbGetNcertCache(cacheKey) {
+  if (!dbSql || !cacheKey) return null;
+  try {
+    const rows = await dbSql`SELECT payload FROM synapse_ncert_cache WHERE cache_key = ${cacheKey} LIMIT 1`;
+    return rows?.[0]?.payload || null;
+  } catch (e) {
+    console.warn('Neon cache read warn:', e.message);
+    return null;
+  }
+}
+
+async function dbSetNcertCache(cacheKey, kind, payload) {
+  if (!dbSql || !cacheKey || !payload) return;
+  try {
+    const jsonStr = JSON.stringify(payload);
+    await dbSql`
+      INSERT INTO synapse_ncert_cache (cache_key, kind, payload, updated_at)
+      VALUES (${cacheKey}, ${kind}, ${jsonStr}::jsonb, NOW())
+      ON CONFLICT (cache_key) DO UPDATE
+      SET payload = EXCLUDED.payload, kind = EXCLUDED.kind, updated_at = NOW()
+    `;
+  } catch (e) {
+    console.warn('Neon cache write warn:', e.message);
+  }
+}
+
+async function dbGetUserRows(tableType, syncKey) {
+  if (!dbSql) return null;
+  try {
+    const rows = tableType === 'notes'
+      ? await dbSql`SELECT data FROM synapse_notes WHERE sync_key = ${syncKey} ORDER BY updated_at DESC LIMIT 200`
+      : await dbSql`SELECT data FROM synapse_tasks WHERE sync_key = ${syncKey} ORDER BY updated_at ASC LIMIT 200`;
+    return rows.map(r => r.data).filter(Boolean);
+  } catch (e) {
+    console.warn('Neon rows read warn:', e.message);
+    return null;
+  }
+}
+
+async function dbUpsertUserRow(tableType, id, syncKey, data) {
+  if (!dbSql || !id) return false;
+  try {
+    const jsonStr = JSON.stringify(data);
+    if (tableType === 'notes') {
+      await dbSql`
+        INSERT INTO synapse_notes (id, sync_key, data, updated_at)
+        VALUES (${id}, ${syncKey}, ${jsonStr}::jsonb, NOW())
+        ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, sync_key = EXCLUDED.sync_key, updated_at = NOW()
+      `;
+    } else {
+      await dbSql`
+        INSERT INTO synapse_tasks (id, sync_key, data, updated_at)
+        VALUES (${id}, ${syncKey}, ${jsonStr}::jsonb, NOW())
+        ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, sync_key = EXCLUDED.sync_key, updated_at = NOW()
+      `;
+    }
+    return true;
+  } catch (e) {
+    console.warn('Neon row upsert warn:', e.message);
+    return false;
+  }
+}
+
+async function dbDeleteUserRow(tableType, id, syncKey) {
+  if (!dbSql || !id) return false;
+  try {
+    if (tableType === 'notes') {
+      await dbSql`DELETE FROM synapse_notes WHERE id = ${id} AND sync_key = ${syncKey}`;
+    } else {
+      await dbSql`DELETE FROM synapse_tasks WHERE id = ${id} AND sync_key = ${syncKey}`;
+    }
+    return true;
+  } catch (e) {
+    console.warn('Neon row delete warn:', e.message);
+    return false;
+  }
+}
+
+async function dbGetProfileData(syncKey, fallback = {}) {
+  if (!dbSql) return null;
+  try {
+    const rows = await dbSql`SELECT data FROM synapse_profiles WHERE sync_key = ${syncKey} LIMIT 1`;
+    return rows?.[0]?.data || fallback;
+  } catch {
+    return null;
+  }
+}
+
+async function dbSaveProfileData(syncKey, data) {
+  if (!dbSql) return;
+  try {
+    const jsonStr = JSON.stringify(data);
+    await dbSql`
+      INSERT INTO synapse_profiles (sync_key, data, updated_at)
+      VALUES (${syncKey}, ${jsonStr}::jsonb, NOW())
+      ON CONFLICT (sync_key) DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()
+    `;
+  } catch (e) {
+    console.warn('Neon profile save warn:', e.message);
   }
 }
 
@@ -378,38 +492,60 @@ app.delete('/api/reminders/:id', (req, res) => {
 });
 
 // Tasks
-app.get('/api/tasks', (req, res) => {
+app.get('/api/tasks', async (req, res) => {
+  const syncKey = getSyncKey(req);
+  const dbRows = await dbGetUserRows('tasks', syncKey);
+  if (dbRows !== null) return res.json(dbRows);
   res.json(getJsonFile('tasks.json', []));
 });
 
-app.post('/api/tasks', (req, res) => {
-  const { text, category = 'Work' } = req.body;
+app.post('/api/tasks', async (req, res) => {
+  const { text, category = 'Work', id: providedId } = req.body || {};
   if (!text) return res.status(400).json({ error: 'Text required' });
-  const tasks = getJsonFile('tasks.json', []);
+  const syncKey = getSyncKey(req);
   const item = {
-    id: Date.now().toString(),
-    text: text.trim(),
+    id: String(providedId || Date.now().toString()),
+    text: String(text).trim(),
     category,
     completed: false,
     createdAt: new Date().toISOString()
   };
-  tasks.push(item);
+  await dbUpsertUserRow('tasks', item.id, syncKey, item);
+  const tasks = getJsonFile('tasks.json', []);
+  if (!tasks.some(t => t.id === item.id)) tasks.push(item);
   saveJsonFile('tasks.json', tasks);
   res.json(item);
 });
 
-app.post('/api/tasks/:id/toggle', (req, res) => {
+app.post('/api/tasks/:id/toggle', async (req, res) => {
+  const syncKey = getSyncKey(req);
+  const id = req.params.id;
+  if (dbSql) {
+    const dbRows = await dbGetUserRows('tasks', syncKey);
+    const dbItem = dbRows?.find(t => t.id === id);
+    if (dbItem) {
+      dbItem.completed = !dbItem.completed;
+      await dbUpsertUserRow('tasks', id, syncKey, dbItem);
+      const tasks = getJsonFile('tasks.json', []);
+      const idx = tasks.findIndex(t => t.id === id);
+      if (idx >= 0) { tasks[idx] = dbItem; saveJsonFile('tasks.json', tasks); }
+      return res.json({ success: true, item: dbItem });
+    }
+  }
   const tasks = getJsonFile('tasks.json', []);
-  const item = tasks.find(t => t.id === req.params.id);
+  const item = tasks.find(t => t.id === id);
   if (item) {
     item.completed = !item.completed;
     saveJsonFile('tasks.json', tasks);
+    await dbUpsertUserRow('tasks', id, syncKey, item);
     return res.json({ success: true, item });
   }
   res.status(404).json({ error: 'Not found' });
 });
 
-app.delete('/api/tasks/:id', (req, res) => {
+app.delete('/api/tasks/:id', async (req, res) => {
+  const syncKey = getSyncKey(req);
+  await dbDeleteUserRow('tasks', req.params.id, syncKey);
   let tasks = getJsonFile('tasks.json', []);
   tasks = tasks.filter(t => t.id !== req.params.id);
   saveJsonFile('tasks.json', tasks);
@@ -417,15 +553,18 @@ app.delete('/api/tasks/:id', (req, res) => {
 });
 
 // Notes
-app.get('/api/notes', (req, res) => {
+app.get('/api/notes', async (req, res) => {
+  const syncKey = getSyncKey(req);
+  const dbRows = await dbGetUserRows('notes', syncKey);
+  if (dbRows !== null) return res.json(dbRows);
   res.json(getJsonFile('notes.json', []));
 });
 
-app.post('/api/notes', (req, res) => {
-  const { title, content, tag, noteType, book, chapter, className } = req.body || {};
-  const notes = getJsonFile('notes.json', []);
+app.post('/api/notes', async (req, res) => {
+  const { id: providedId, title, content, tag, noteType, book, chapter, className } = req.body || {};
+  const syncKey = getSyncKey(req);
   const item = {
-    id: Date.now().toString() + Math.random().toString().slice(2, 5),
+    id: String(providedId || (Date.now().toString() + Math.random().toString().slice(2, 5))),
     title: String(title || 'Quick Note').trim().slice(0, 80),
     content: String(content || '').trim(),
     tag: String(tag || 'General').trim() || 'General',
@@ -435,12 +574,16 @@ app.post('/api/notes', (req, res) => {
     className: String(className || '').trim(),
     updatedAt: new Date().toISOString()
   };
-  notes.unshift(item);
+  await dbUpsertUserRow('notes', item.id, syncKey, item);
+  const notes = getJsonFile('notes.json', []);
+  if (!notes.some(n => n.id === item.id)) notes.unshift(item);
   saveJsonFile('notes.json', notes);
   res.json(item);
 });
 
-app.delete('/api/notes/:id', (req, res) => {
+app.delete('/api/notes/:id', async (req, res) => {
+  const syncKey = getSyncKey(req);
+  await dbDeleteUserRow('notes', req.params.id, syncKey);
   let notes = getJsonFile('notes.json', []);
   notes = notes.filter(n => n.id !== req.params.id);
   saveJsonFile('notes.json', notes);
@@ -1303,6 +1446,12 @@ app.post('/api/ncert/chapter-solutions', async (req, res) => {
         }
       }
     } catch {}
+    const dbCached = await dbGetNcertCache(`exsol2_${cacheKey}`);
+    if (dbCached && Array.isArray(dbCached.formalSolutions) && dbCached.formalSolutions.length > 0) {
+      chapterSolutionsMemCache.set(cacheKey, dbCached);
+      try { fs.writeFileSync(diskCachePath, JSON.stringify(dbCached), 'utf8'); } catch {}
+      return res.json(dbCached);
+    }
 
     const resolvedClassNum = String(classNum || (className.match(/\d+/) || [''])[0] || '10').replace(/\D/g, '');
     let chapterText = '';
@@ -1472,6 +1621,7 @@ ${grounding ? `\nGROUNDING FROM BOOK:\n${grounding.slice(0, 3800)}` : ''}`;
     if (aiOut?.parsed?.formalSolutions?.length) {
       chapterSolutionsMemCache.set(cacheKey, payload);
       try { fs.writeFileSync(diskCachePath, JSON.stringify(payload), 'utf8'); } catch {}
+      await dbSetNcertCache(`exsol2_${cacheKey}`, 'exsol2', payload);
     }
     res.json(payload);
   } catch (err) {
@@ -1501,6 +1651,7 @@ app.get('/api/ncert/cbse-papers', async (req, res) => {
   });
 });
 
+const chapterTestMemCache = new Map();
 const boardPaperMemCache = new Map();
 app.post('/api/ncert/chapter-test', async (req, res) => {
   try {
@@ -1509,6 +1660,16 @@ app.post('/api/ncert/chapter-test', async (req, res) => {
     const chapterTitle = String(req.body?.chapterTitle || 'Chapter').trim().slice(0, 120);
     const pyqs = Array.isArray(req.body?.pyqs) ? req.body.pyqs : [];
     const contextText = String(req.body?.contextText || '').trim().slice(0, 3200);
+
+    const testCacheKey = `ctest_${crypto.createHash('sha1').update(`${classNum}|${bookTitle}|${chapterTitle}`).digest('hex')}`;
+    if (chapterTestMemCache.has(testCacheKey)) {
+      return res.json(chapterTestMemCache.get(testCacheKey));
+    }
+    const dbTestCached = await dbGetNcertCache(testCacheKey);
+    if (dbTestCached && Array.isArray(dbTestCached.questions) && dbTestCached.questions.length >= 3) {
+      chapterTestMemCache.set(testCacheKey, dbTestCached);
+      return res.json(dbTestCached);
+    }
 
     const pyqText = pyqs.slice(0, 4).map((p, i) => `Q${i + 1}: ${p.question || ''} (${p.formalAnswer || p.rightExplain || ''})`).join('\n');
     const systemPrompt = `Create a Class ${classNum} CBSE Exam Mini-Test (5 sharp MCQs) for "${chapterTitle}" (${bookTitle}).
@@ -1542,7 +1703,10 @@ Return ONLY valid JSON:
         marks: Number(item.marks) || 1,
         explanation: String(item.explanation || '').trim()
       }));
-      return res.json({ title: aiOut.parsed.title || `${chapterTitle} — Mini Test`, questions: cleanQs, model: aiOut.model || 'ai' });
+      const resultPayload = { title: aiOut.parsed.title || `${chapterTitle} — Mini Test`, questions: cleanQs, model: aiOut.model || 'ai' };
+      chapterTestMemCache.set(testCacheKey, resultPayload);
+      await dbSetNcertCache(testCacheKey, 'ctest', resultPayload);
+      return res.json(resultPayload);
     }
 
     // Deterministic exam-ready fallback if AI times out
@@ -1612,6 +1776,12 @@ app.post('/api/ncert/board-paper', async (req, res) => {
         }
       }
     } catch {}
+    const dbPaper = await dbGetNcertCache(`paper_${cacheKey}`);
+    if (dbPaper && Array.isArray(dbPaper.sections) && dbPaper.sections.length) {
+      boardPaperMemCache.set(cacheKey, dbPaper);
+      try { fs.writeFileSync(diskPath, JSON.stringify(dbPaper), 'utf8'); } catch {}
+      return res.json(dbPaper);
+    }
 
     const cbse = await getNcertCatalog().catch(() => ({}));
     const clsKey = `Class ${classNum}`;
@@ -1684,6 +1854,7 @@ Return ONLY valid JSON (use plain Unicode math symbols like ×, √, ², ≠, �
     if (out?.parsed?.sections?.length) {
       boardPaperMemCache.set(cacheKey, paper);
       try { fs.writeFileSync(diskPath, JSON.stringify(paper), 'utf8'); } catch {}
+      await dbSetNcertCache(`paper_${cacheKey}`, 'paper', paper);
     }
     res.json(paper);
   } catch (err) {
@@ -1692,24 +1863,22 @@ Return ONLY valid JSON (use plain Unicode math symbols like ×, √, ², ≠, �
 });
 
 // Real Study Activity Progress Tracker (Tracks Books Read, Focus Sprints & Evaluated Answers)
-app.get('/api/progress', (req, res) => {
-  const progress = getJsonFile('study-progress.json', {
-    chaptersRead: [],
-    booksOpened: [],
-    answersChecked: 0,
-    lastActiveAt: null
-  });
-  res.json(progress);
+app.get('/api/progress', async (req, res) => {
+  const defaultProg = { chaptersRead: [], booksOpened: [], answersChecked: 0, lastActiveAt: null };
+  const syncKey = `prog:${getSyncKey(req)}`;
+  const dbProg = await dbGetProfileData(syncKey, null);
+  if (dbProg && typeof dbProg === 'object') return res.json({ ...defaultProg, ...dbProg });
+  res.json(getJsonFile('study-progress.json', defaultProg));
 });
 
-app.post('/api/progress', (req, res) => {
+app.post('/api/progress', async (req, res) => {
   const { bookTitle = '', chapterTitle = '', answerChecked = false } = req.body || {};
-  const progress = getJsonFile('study-progress.json', {
-    chaptersRead: [],
-    booksOpened: [],
-    answersChecked: 0,
-    lastActiveAt: null
-  });
+  const defaultProg = { chaptersRead: [], booksOpened: [], answersChecked: 0, lastActiveAt: null };
+  const syncKey = `prog:${getSyncKey(req)}`;
+  const dbProg = await dbGetProfileData(syncKey, null);
+  const progress = (dbProg && typeof dbProg === 'object')
+    ? { ...defaultProg, ...dbProg, chaptersRead: Array.isArray(dbProg.chaptersRead) ? dbProg.chaptersRead : [], booksOpened: Array.isArray(dbProg.booksOpened) ? dbProg.booksOpened : [] }
+    : getJsonFile('study-progress.json', defaultProg);
   if (bookTitle && !progress.booksOpened.includes(bookTitle)) {
     progress.booksOpened.unshift(bookTitle);
     progress.booksOpened = progress.booksOpened.slice(0, 20);
@@ -1722,6 +1891,7 @@ app.post('/api/progress', (req, res) => {
     progress.answersChecked = (Number(progress.answersChecked) || 0) + 1;
   }
   progress.lastActiveAt = new Date().toISOString();
+  await dbSaveProfileData(syncKey, progress);
   saveJsonFile('study-progress.json', progress);
   res.json(progress);
 });
@@ -2413,6 +2583,12 @@ app.post('/api/book/studio', async (req, res) => {
         }
       }
     } catch {}
+    const dbStudio = await dbGetNcertCache(`studio2_${cacheKey}`);
+    if (dbStudio && dbStudio.definition && Array.isArray(dbStudio.pyqs) && dbStudio.pyqs.length > 0) {
+      bookStudioMemCache.set(cacheKey, dbStudio);
+      try { fs.writeFileSync(studioDiskPath, JSON.stringify(dbStudio), 'utf8'); } catch {}
+      return res.json(dbStudio);
+    }
   }
 
   let webContext = sourceContent ? String(sourceContent).slice(0, 2800) : '';
@@ -2518,6 +2694,7 @@ ${webContext ? `VERIFIED NCERT / SOURCE GROUNDING:\n${webContext}` : ''}`;
     if (!sourceContent) {
       bookStudioMemCache.set(cacheKey, outPayload);
       try { fs.writeFileSync(studioDiskPath, JSON.stringify(outPayload), 'utf8'); } catch {}
+      await dbSetNcertCache(`studio2_${cacheKey}`, 'studio2', outPayload);
     }
     return res.json(outPayload);
   }
@@ -2657,12 +2834,13 @@ app.get('/api/report/daily', (req, res) => {
 });
 
 // Process voice memo into structured tasks and note
-app.post('/api/voice/process', (req, res) => {
+app.post('/api/voice/process', async (req, res) => {
   const { transcript = '' } = req.body;
   if (!transcript || !transcript.trim()) {
     return res.status(400).json({ error: 'Transcript required' });
   }
 
+  const syncKey = getSyncKey(req);
   const raw = transcript.trim();
   const tasks = getJsonFile('tasks.json', []);
   const notes = getJsonFile('notes.json', []);
@@ -2673,7 +2851,7 @@ app.post('/api/voice/process', (req, res) => {
     .filter(s => s.length > 5);
 
   const createdTasks = [];
-  items.forEach(item => {
+  for (const item of items) {
     let clean = item.replace(/^(i\s+need\s+to|please|remember\s+to|i\s+have\s+to)\s+/i, '').trim();
     if (clean.length > 3) {
       clean = clean.charAt(0).toUpperCase() + clean.slice(1);
@@ -2686,8 +2864,9 @@ app.post('/api/voice/process', (req, res) => {
       };
       tasks.push(newTask);
       createdTasks.push(newTask);
+      await dbUpsertUserRow('tasks', newTask.id, syncKey, newTask);
     }
-  });
+  }
   saveJsonFile('tasks.json', tasks);
 
   // Save the full transcript as a voice note
@@ -2699,6 +2878,7 @@ app.post('/api/voice/process', (req, res) => {
   };
   notes.unshift(voiceNote);
   saveJsonFile('notes.json', notes);
+  await dbUpsertUserRow('notes', voiceNote.id, syncKey, voiceNote);
 
   res.json({
     success: true,
@@ -2769,25 +2949,35 @@ app.post('/api/discipline-stats', (req, res) => {
 });
 
 // Student Authentication & Account Profile Endpoints
-app.post('/api/auth/login', (req, res) => {
+app.post('/api/auth/login', async (req, res) => {
   const user = req.body;
   if (!user || (!user.email && !user.name)) {
     return res.status(400).json({ error: 'User profile required' });
   }
+  const acctRaw = String(user.email || user.name || '').trim().toLowerCase().replace(/[^a-z0-9_@.:-]/g, '').slice(0, 80);
+  const acctKey = acctRaw ? `acct:${acctRaw}` : getSyncKey(req);
+  const savedUser = { ...user, syncKey: acctKey, lastLogin: new Date().toISOString() };
+  await dbSaveProfileData(acctKey, savedUser);
+
   const users = getJsonFile('users.json', []);
   const idx = users.findIndex(u => (user.email && u.email === user.email) || u.name === user.name);
   if (idx >= 0) {
-    users[idx] = { ...users[idx], ...user, lastLogin: new Date().toISOString() };
+    users[idx] = { ...users[idx], ...savedUser };
   } else {
-    users.push({ ...user, createdAt: new Date().toISOString() });
+    users.push({ ...savedUser, createdAt: new Date().toISOString() });
   }
   saveJsonFile('users.json', users);
-  res.json({ success: true, user });
+  res.json({ success: true, user: savedUser, syncKey: acctKey });
 });
 
-app.get('/api/auth/me', (_req, res) => {
+app.get('/api/auth/me', async (req, res) => {
+  const syncKey = getSyncKey(req);
+  if (syncKey.startsWith('acct:')) {
+    const dbUser = await dbGetProfileData(syncKey, null);
+    if (dbUser) return res.json({ user: dbUser, syncKey });
+  }
   const users = getJsonFile('users.json', []);
-  res.json({ user: users[users.length - 1] || null });
+  res.json({ user: users[users.length - 1] || null, syncKey });
 });
 
 // 100% Free Open-Access Architecture (No paywalls or subscriptions)
@@ -2799,6 +2989,7 @@ app.get(['/api/engine-status', '/engine-status'], async (_req, res) => {
     hasOpenRouter: Boolean(process.env.OPENROUTER_API_KEY || OPENROUTER_API_KEY),
     hasGroq: Boolean(process.env.GROQ_API_KEY || process.env.GROQ_KEY || GROQ_API_KEY),
     hasGemini: Boolean(process.env.GEMINI_API_KEY || process.env.GEMINI_KEY || GEMINI_API_KEY),
+    hasDatabase: Boolean(dbSql),
     hasFreeCloud: true,
     isOllamaRunning: ollamaRunning,
     isVercel: isVercel,
@@ -3267,7 +3458,8 @@ async function getAppContext(message = '', userContext = {}, researchData = null
   }
 }
 
-function executeActionTags(fullText, sendEvent, userMessage = '', history = []) {
+async function executeActionTags(fullText, sendEvent, userMessage = '', history = []) {
+  const syncKey = sendEvent?._syncKey || 'default';
   // 1. ADD_TASK: [[ADD_TASK: <task>]] or [ADD_TASK: <task>]
   const taskRegex = /(?:\[\[?|\b)(?:ADD_TASK|TASK):\s*([^\]\r\n]+)\]?\]?/gi;
   let taskMatch;
@@ -3314,6 +3506,7 @@ function executeActionTags(fullText, sendEvent, userMessage = '', history = []) 
 
   if (addedAnyTask) {
     saveJsonFile('tasks.json', tasks);
+    await Promise.all(addedTasksList.map(t => dbUpsertUserRow('tasks', t.id, syncKey, t)));
     sendEvent({ refreshTasks: true, newTasks: addedTasksList });
   }
 
@@ -3408,6 +3601,7 @@ function executeActionTags(fullText, sendEvent, userMessage = '', history = []) 
   }
   if (addedAnyNote) {
     saveJsonFile('notes.json', notes);
+    await Promise.all(addedNotesList.map(n => dbUpsertUserRow('notes', n.id, syncKey, n)));
     sendEvent({ refreshNotes: true, newNotes: addedNotesList });
   }
 
@@ -3743,12 +3937,12 @@ function createStreamTokenizer(sendEvent, userMessage, history = []) {
         }
       }
     },
-    finish() {
+    async finish() {
       if (streamBuffer) {
         const cleanRemaining = streamBuffer.replace(ACTION_TAG_REGEX, '');
         if (cleanRemaining) emitVisible(cleanRemaining);
       }
-      executeActionTags(fullResponse, sendEvent, userMessage, history);
+      await executeActionTags(fullResponse, sendEvent, userMessage, history);
       // Never leave a blank bubble or robotic stub when LLM emitted only action tags
       if (sentCharCount < 4) {
         const imgMatch = fullResponse.match(/\[\[\s*IMAGE_CARD:\s*([^|\]]+)\|?([^\]]*)\]\]/i);
@@ -3878,7 +4072,7 @@ async function streamOpenRouterChat({ message, history = [], apiKey, sendEvent, 
     }
   }
 
-  tokenizer.finish();
+  await tokenizer.finish();
 }
 
 // 1. Groq Ultra-Fast Cloud Stream (Meta Llama 3.3 70B & Qwen Multimodal Vision)
@@ -4004,7 +4198,7 @@ The student uploaded a question photo or notes. Give the final answer cleanly up
     }
   }
 
-  tokenizer.finish();
+  await tokenizer.finish();
 }
 
 // 2. Google Gemini 1.5 Flash Cloud Stream (Google AI Studio Free Tier, Multimodal Vision, 1M Context)
@@ -4106,7 +4300,7 @@ The student uploaded a question photo or notes. Give the final answer cleanly up
     }
   }
 
-  tokenizer.finish();
+  await tokenizer.finish();
 }
 
 // 3. Local On-Device Ollama Stream (Gemma 2B)
@@ -4161,7 +4355,7 @@ async function streamOllamaChat({ message, history = [], sendEvent, userContext 
     }
   }
 
-  tokenizer.finish();
+  await tokenizer.finish();
 }
 
 // 4. Free Zero-Key Instant Cloud AI Stream (Pollinations OpenAI Engine)
@@ -4217,7 +4411,7 @@ async function streamFreeCloudChat({ message, history = [], sendEvent, userConte
     }
   }
 
-  tokenizer.finish();
+  await tokenizer.finish();
 }
 
 // 5. Live Multi-Source Web, News & Visual Research Engine (DuckDuckGo + Wikipedia + Google News RSS)
@@ -4607,7 +4801,8 @@ async function synthesizeKnowledge(query) {
   return null;
 }
 
-function smartContextFallback({ raw, lower, timeInfo, sendEvent }) {
+async function smartContextFallback({ raw, lower, timeInfo, sendEvent }) {
+  const syncKey = sendEvent?._syncKey || 'default';
   if (/(?:defeat(?:ed)?\s+urge|resist(?:ed)?\s+(?:phone|social\s+media|instagram|distraction)|distraction\s+defeated)/i.test(lower)) {
     const stats = getJsonFile('discipline.json', { streak: 5, score: 92, distractionsResisted: 8, todayFocusMinutes: 0 });
     stats.distractionsResisted = (stats.distractionsResisted || 0) + 1;
@@ -4647,6 +4842,7 @@ function smartContextFallback({ raw, lower, timeInfo, sendEvent }) {
       };
       tasks.push(newTask);
       saveJsonFile('tasks.json', tasks);
+      await dbUpsertUserRow('tasks', newTask.id, syncKey, newTask);
       sendEvent({
         token: `✅ **Checklist me Add Ho Gaya!**\n\n📌 **${taskText}**\n\nAapke task list me save kar diya hai!`,
         refreshTasks: true,
@@ -4754,12 +4950,14 @@ app.post(['/api/chat-stream', '/chat-stream'], async (req, res) => {
     res.flushHeaders();
   }
 
+  const syncKey = getSyncKey(req);
   const sendEvent = (data) => {
     res.write(`data: ${JSON.stringify(data)}\n\n`);
     if (typeof res.flush === 'function') {
       res.flush();
     }
   };
+  sendEvent._syncKey = syncKey;
 
   // 1. Pure Math Calculation
   if (/^(?:calculate|solve|what\s+is\s+)?(\(?\s*\d+\s*[-+*/.]\s*[\d-+*/.()\s]+)$/i.test(lower)) {
@@ -4847,6 +5045,7 @@ app.post(['/api/chat-stream', '/chat-stream'], async (req, res) => {
     if (data.token) streamedAny = true;
     sendEvent(data);
   };
+  wrappedSendEvent._syncKey = syncKey;
 
   sendEvent({ agentStep: needsAcademicBooks ? 'Synthesizing notes & solutions' : 'Writing response' });
 
@@ -4945,7 +5144,7 @@ app.post(['/api/chat-stream', '/chat-stream'], async (req, res) => {
   }
 
   // Option E: Smart Context-Aware Fallback (100% Offline Airplane Mode: Urges, Focus Timers, Tasks, Offline Coach)
-  smartContextFallback({ raw, lower, timeInfo, sendEvent });
+  await smartContextFallback({ raw, lower, timeInfo, sendEvent });
   return res.end();
 });
 

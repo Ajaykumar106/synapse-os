@@ -3,6 +3,40 @@
 // Minimalist, Responsive, Ultra-Fast Daily Driver
 // ========================================================
 
+// Multi-device Neon Postgres Sync Key + transparent /api/* header injection
+function getSynapseSyncKey() {
+  try {
+    const saved = localStorage.getItem('synapse_sync_key');
+    if (saved && saved.trim()) return saved.trim();
+    const authRaw = localStorage.getItem('synapse_auth_user');
+    if (authRaw) {
+      const u = JSON.parse(authRaw);
+      const idPart = String(u?.email || (!u?.isGuest && u?.name) || '').trim().toLowerCase().replace(/[^a-z0-9_@.:-]/g, '').slice(0, 80);
+      if (idPart) {
+        const key = `acct:${idPart}`;
+        localStorage.setItem('synapse_sync_key', key);
+        return key;
+      }
+    }
+    const devKey = 'dev_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+    localStorage.setItem('synapse_sync_key', devKey);
+    return devKey;
+  } catch {
+    return 'default';
+  }
+}
+
+const _nativeFetch = window.fetch.bind(window);
+window.fetch = function (input, init = {}) {
+  const url = typeof input === 'string' ? input : (input?.url || '');
+  if (url.startsWith('/api/')) {
+    const headers = new Headers(init?.headers || (input instanceof Request ? input.headers : undefined) || {});
+    if (!headers.has('x-sync-key')) headers.set('x-sync-key', getSynapseSyncKey());
+    return _nativeFetch(input, { ...init, headers });
+  }
+  return _nativeFetch(input, init);
+};
+
 // State
 let tasks = [];
 let notes = [];
@@ -5425,14 +5459,25 @@ function updateAuthUI() {
 function saveAuthUser(userObj) {
   authCurrentUser = userObj;
   localStorage.setItem('synapse_auth_user', JSON.stringify(userObj));
+  const idPart = String(userObj?.email || (!userObj?.isGuest && userObj?.name) || '').trim().toLowerCase().replace(/[^a-z0-9_@.:-]/g, '').slice(0, 80);
+  if (idPart) {
+    localStorage.setItem('synapse_sync_key', `acct:${idPart}`);
+  }
   updateAuthUI();
 
-  // Send to backend if online
+  // Send to backend & pull cloud-synced notes/tasks for this account
   fetch('/api/auth/login', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(userObj)
-  }).catch(() => {});
+  })
+    .then(() => {
+      if (idPart) {
+        fetchTasks?.();
+        fetchNotes?.();
+      }
+    })
+    .catch(() => {});
 }
 
 // Open Auth or Profile on Pill click
